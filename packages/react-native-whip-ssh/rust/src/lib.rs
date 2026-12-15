@@ -101,6 +101,13 @@ pub use ssh::tailcat::{
 };
 pub use ssh_workflows::*;
 pub use syntax_highlighting::*;
+
+// Rust UI consumers share the existing connection runtime and host-key verifier.
+pub use ssh::{KnownHostStoreError, TrustedHostKey, set_trusted_host_keys};
+
+pub fn native_runtime_handle() -> Result<tokio::runtime::Handle, String> {
+    Ok(runtime()?.handle().clone())
+}
 pub use terminal_delivery::*;
 pub use terminal_submissions::*;
 pub use transcript_database::{

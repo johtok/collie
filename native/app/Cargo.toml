@@ -1,0 +1,20 @@
+[package]
+name = "whip-makepad"
+version = "0.1.0"
+# cargo-makepad packages this manifest as a standalone workspace.
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[package.metadata.packager]
+identifier = "org.whipnative.prototype"
+product_name = "Whip Native Prototype"
+
+[dependencies]
+makepad-widgets = { git = "https://github.com/makepad/makepad", rev = "15cf31c3a0f67f762acf7c382b8322554b6415d3" }
+whip-native-terminal = { path = "../terminal" }
+whip-ssh = { path = "../../packages/react-native-whip-ssh/rust" }
+tokio = { version = "1", features = ["macros", "sync"] }
+
+[dev-dependencies]
+russh = { version = "0.65.4", default-features = false, features = ["ring", "rsa", "flate2"] }
+tokio = { version = "1", features = ["net", "time"] }

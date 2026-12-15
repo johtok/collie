@@ -1,0 +1,10 @@
+[workspace]
+resolver = "3"
+members = ["app", "terminal"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[workspace.dependencies]
+alacritty_terminal = { git = "https://github.com/alacritty/alacritty", rev = "3eb15387addf2861e07fbc02c3aa628725199333", default-features = false }
