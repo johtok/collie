@@ -446,6 +446,7 @@ struct State {
     harnesses: Mutex<Option<Vec<HarnessInfo>>>,
     listening_ports: Mutex<Vec<ListeningPort>>,
     tunnels: Mutex<Vec<TunnelInfo>>,
+    closed_shells: Mutex<Vec<String>>,
     tunnel_event: Mutex<Option<TunnelEvent>>,
     terminal_alert: Mutex<Option<TerminalAlert>>,
     latency_ms: AtomicU32,
@@ -499,9 +500,12 @@ impl HostRuntimeEventSink for Events {
                     (self.state.wake)();
                 }
             }
-            HostRuntimeEvent::SshShellClosed { .. } => {
-                // Do not tear down the whole Session when an individual shell closes or drops;
-                // HostRuntime restores shells automatically on reconnect and Herdr panes stay alive.
+            HostRuntimeEvent::SshShellClosed { terminal_id, .. } => {
+                // Only auto-close when the SSH transport is healthy (Status::Ready);
+                // during Reconnecting we preserve shells so HostRuntime can restore them.
+                if matches!(self.state.get(), Status::Ready) {
+                    self.state.closed_shells.lock().unwrap().push(terminal_id);
+                }
                 (self.state.wake)();
             }
             HostRuntimeEvent::HostStateChanged { .. } => {
@@ -783,6 +787,7 @@ impl Session {
             harnesses: Mutex::new(None),
             listening_ports: Mutex::new(Vec::new()),
             tunnels: Mutex::new(Vec::new()),
+            closed_shells: Mutex::new(Vec::new()),
             tunnel_event: Mutex::new(None),
             terminal_alert: Mutex::new(None),
             latency_ms: AtomicU32::new(0),
@@ -1123,6 +1128,15 @@ impl Session {
             }
         });
         Ok(())
+    }
+
+    pub fn take_closed_shell(&self) -> Option<String> {
+        let mut guard = self.state.closed_shells.lock().unwrap();
+        if guard.is_empty() {
+            None
+        } else {
+            Some(guard.remove(0))
+        }
     }
 
     pub fn close_shell(&self, terminal_id: &str) {

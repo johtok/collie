@@ -1232,6 +1232,8 @@ struct App {
     #[rust]
     manual_pins: HashMap<String, bool>,
     #[rust]
+    closed_session_ids: HashSet<String>,
+    #[rust]
     prev_session_statuses: HashMap<String, SessionStatus>,
     #[rust]
     herdr_seen_first_snapshot: bool,
@@ -1681,7 +1683,8 @@ impl MatchEvent for App {
                     self.active_session_idx = real_idx;
                     self.sessions[real_idx].pinned = true;
                     let sid = self.sessions[real_idx].id.clone();
-                    self.manual_pins.insert(sid, true);
+                    self.manual_pins.insert(sid.clone(), true);
+        self.closed_session_ids.remove(&sid);
                     self.harness_picker_open = false;
                     self.activate_selected_shell(cx);
                     self.sync_harness_picker(cx);
@@ -2522,6 +2525,7 @@ impl MatchEvent for App {
             self.herdr_spaces.clear();
             self.attached_herdr_panes.clear();
             self.manual_pins.clear();
+            self.closed_session_ids.clear();
             self.listening_ports.clear();
             self.active_tunnels.clear();
             self.herdr_initial_attached = false;
@@ -3634,7 +3638,8 @@ impl App {
         self.active_session_idx = idx;
         self.sessions[idx].pinned = true;
         let sid = self.sessions[idx].id.clone();
-        self.manual_pins.insert(sid, true);
+        self.manual_pins.insert(sid.clone(), true);
+        self.closed_session_ids.remove(&sid);
         self.harness_picker_open = false;
         self.activate_selected_shell(cx);
         self.sync_harness_picker(cx);
@@ -3663,6 +3668,7 @@ impl App {
         let was_active = idx == self.active_session_idx;
         let item = self.sessions.remove(idx);
         self.manual_pins.insert(item.id.clone(), false);
+        self.closed_session_ids.insert(item.id.clone());
         if let Some(mut term) = self
             .ui
             .widget(cx, ids!(terminal))
@@ -4511,16 +4517,10 @@ impl App {
             .iter()
             .position(|(i, _)| *i == self.active_session_idx)
             .unwrap_or(0);
-        let statuses = if pinned.is_empty() {
-            vec![SessionStatus::Idle]
-        } else {
-            pinned.into_iter().map(|(_, st)| st).collect()
-        };
-        if let Some(mut scrubber) = self
-            .ui
-            .widget(cx, ids!(scrubber))
-            .borrow_mut::<EdgeScrubber>()
-        {
+        let statuses: Vec<SessionStatus> = pinned.into_iter().map(|(_, st)| st).collect();
+        let scrubber_w = self.ui.widget(cx, ids!(scrubber));
+        scrubber_w.set_visible(cx, !statuses.is_empty());
+        if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
             scrubber.set_state(cx, statuses, active_pinned, pal);
         }
     }
@@ -4711,6 +4711,7 @@ impl App {
                 self.herdr_spaces = spaces;
                 self.attached_herdr_panes.clear();
                 self.manual_pins.clear();
+            self.closed_session_ids.clear();
                 self.prev_session_statuses.clear();
                 self.herdr_seen_first_snapshot = false;
                 self.herdr_initial_attached = false;
@@ -5743,6 +5744,7 @@ impl App {
         let mut tunnels_now = None;
         let mut tunnel_event = None;
         let mut terminal_alert = None;
+        let mut closed_shell_ids = Vec::new();
         let mut input_err = None;
         let mut more_output = false;
         let mut mods_changed = false;
@@ -5777,6 +5779,9 @@ impl App {
                 }
                 tunnel_event = session.take_tunnel_event();
                 terminal_alert = session.take_terminal_alert();
+                while let Some(tid) = session.take_closed_shell() {
+                    closed_shell_ids.push(tid);
+                }
                 if session.take_herdr_change() {
                     herdr_snap = Some(session.herdr_state());
                 }
@@ -5785,6 +5790,13 @@ impl App {
 
         if mods_changed {
             self.sync_modifier_labels(cx);
+        }
+
+        // Auto-close any shell that exited cleanly while SSH stayed Ready (e.g. `exit` / Ctrl+D).
+        for tid in closed_shell_ids {
+            if let Some(idx) = self.sessions.iter().position(|s| s.id == tid) {
+                self.close_session_at(cx, idx);
+            }
         }
 
         let mut browser_dirty = false;
@@ -5865,6 +5877,7 @@ impl App {
                     item.pinned = pin_override;
                 }
             }
+            items.retain(|item| !self.closed_session_ids.contains(&item.id));
 
             // Fire real Android notifications on Blocked / Done agent transitions
             if self.herdr_seen_first_snapshot {
