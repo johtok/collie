@@ -122,6 +122,8 @@ pub struct CollieStore {
     pub last_session_id: Option<String>,
     #[serde(default)]
     pub active_tunnel_targets: Vec<String>,
+    #[serde(default = "default_true")]
+    pub confirm_close_session: bool,
 }
 
 impl Default for CollieStore {
@@ -140,6 +142,7 @@ impl Default for CollieStore {
             auto_connect_pc_id: None,
             last_session_id: None,
             active_tunnel_targets: Vec::new(),
+            confirm_close_session: true,
         }
     }
 }
@@ -290,6 +293,7 @@ mod tests {
             auto_connect_pc_id: Some("pc-1".into()),
             last_session_id: Some("herdr:pane-1".into()),
             active_tunnel_targets: vec!["http://127.0.0.1:4321".into()],
+            confirm_close_session: false,
         };
 
         store.save_to_dir(&dir).unwrap();

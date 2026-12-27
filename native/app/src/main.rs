@@ -654,6 +654,33 @@ script_mod! {
                                     hs_4 := CollieQuickChip{ visible: false text: "" }
                                     hs_5 := CollieQuickChip{ visible: false text: "" }
                                 }
+                                close_confirm_card := CollieCard{
+                                    visible: false
+                                    padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
+                                    spacing: 8
+                                    close_confirm_title := CollieLabel{
+                                        width: Fill
+                                        text: "Close session?"
+                                    }
+                                    dont_ask_close_toggle := CollieToggle{
+                                        text: "\u{f204}  Don't ask again"
+                                    }
+                                    CollieMuted{
+                                        width: Fill
+                                        text: "You can change this anytime in Settings."
+                                    }
+                                    View{
+                                        flow: Right width: Fill height: Fit spacing: 6
+                                        close_cancel_btn := CollieBtn{
+                                            width: Fill
+                                            text: "\u{f00d} cancel"
+                                        }
+                                        close_confirm_btn := ColliePrimaryBtn{
+                                            width: Fill
+                                            text: "\u{f1f8} close"
+                                        }
+                                    }
+                                }
                                 sess_0 := SessionRow{}
                                 sess_1 := SessionRow{}
                                 sess_2 := SessionRow{}
@@ -1113,6 +1140,19 @@ script_mod! {
                                 th_amber := ThemeCardRow{ btn.text: "Amber CRT    · dark only" }
                                 th_swiss := ThemeCardRow{ btn.text: "Swiss        · dark only" }
                             }
+
+                            th_card_behavior := CollieCard{
+                                padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
+                                spacing: 8
+                                CollieMuted{ text: "SETTINGS" }
+                                settings_confirm_close_toggle := CollieToggle{
+                                    text: "\u{f205}  Confirm before closing sessions"
+                                }
+                                CollieMuted{
+                                    width: Fill
+                                    text: "Swipe left on any session row on Home to close it."
+                                }
+                            }
                         }
                     }
                 }
@@ -1266,6 +1306,16 @@ struct App {
     #[rust]
     form_qr_autosend: bool,
     #[rust]
+    confirm_close_session: bool,
+    #[rust]
+    pending_close_session_idx: Option<usize>,
+    #[rust]
+    pending_close_dont_ask: bool,
+    #[rust]
+    swipe_session_idx: Option<usize>,
+    #[rust]
+    swipe_start: DVec2,
+    #[rust]
     form_key_label: Option<String>,
     #[rust]
     form_jump_key_label: Option<String>,
@@ -1397,6 +1447,26 @@ impl AppMain for App {
                     }
                     None => {}
                 }
+            }
+            Event::TouchUpdate(e) if self.screen == Some(Screen::Home) => {
+                use makepad_widgets::makepad_platform::event::TouchState;
+                if let Some(touch) = e.touches.first() {
+                    match touch.state {
+                        TouchState::Start => {
+                            self.begin_session_swipe(cx, touch.abs);
+                        }
+                        TouchState::Stop => {
+                            self.finish_session_swipe(cx, touch.abs);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Event::MouseDown(e) if self.screen == Some(Screen::Home) => {
+                self.begin_session_swipe(cx, e.abs);
+            }
+            Event::MouseUp(e) if self.screen == Some(Screen::Home) => {
+                self.finish_session_swipe(cx, e.abs);
             }
             _ => {}
         }
@@ -2209,6 +2279,42 @@ impl MatchEvent for App {
             }
         }
 
+        // Swipe-to-close confirmation & Settings toggle
+        if self.ui.button(cx, ids!(dont_ask_close_toggle)).clicked(actions) {
+            self.pending_close_dont_ask = !self.pending_close_dont_ask;
+            self.sync_close_confirm_card(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(close_cancel_btn)).clicked(actions) {
+            self.pending_close_session_idx = None;
+            self.pending_close_dont_ask = false;
+            self.sync_close_confirm_card(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(close_confirm_btn)).clicked(actions) {
+            if let Some(idx) = self.pending_close_session_idx.take() {
+                if self.pending_close_dont_ask {
+                    self.confirm_close_session = false;
+                    self.persist_state(cx);
+                    self.sync_settings_toggles(cx);
+                }
+                self.pending_close_dont_ask = false;
+                self.sync_close_confirm_card(cx);
+                self.close_session_at(cx, idx);
+            }
+            return;
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_confirm_close_toggle))
+            .clicked(actions)
+        {
+            self.confirm_close_session = !self.confirm_close_session;
+            self.persist_state(cx);
+            self.sync_settings_toggles(cx);
+            return;
+        }
+
         // Edge Scrubber interaction
         let scrubber_uid = self.ui.widget(cx, ids!(scrubber)).widget_uid();
         if let Some(action) = actions.find_widget_action(scrubber_uid) {
@@ -2456,10 +2562,13 @@ impl App {
         self.detected_harnesses = default_harnesses();
         self.herdr_summary = "plain ssh · herdr off".into();
         self.form_qr_autosend = true;
+        self.confirm_close_session = true;
         self.safe_insets = cx.display_context.safe_area_insets;
         self.sync_system_dark(cx);
         self.maybe_load_persisted_state(cx);
         self.sync_form_toggles(cx);
+        self.sync_settings_toggles(cx);
+        self.sync_close_confirm_card(cx);
         self.sync_quick_reply_widgets(cx);
         self.sync_key_vault_ui(cx);
         self.apply_theme(cx);
@@ -2580,6 +2689,7 @@ impl App {
                 let auto_connect_pc_id = store.auto_connect_pc_id.clone();
                 let last_session_id = store.last_session_id.clone();
                 let restore_tunnels = store.active_tunnel_targets.clone();
+                self.confirm_close_session = store.confirm_close_session;
 
                 if let Some(idx) = self.active_pc_idx {
                     let pc = self.saved_pcs[idx].clone();
@@ -2694,6 +2804,7 @@ impl App {
             auto_connect_pc_id,
             last_session_id,
             active_tunnel_targets,
+            confirm_close_session: self.confirm_close_session,
         };
         if let Err(err) = store.save_to_dir(&dir) {
             self.set_status(cx, Some(&err));
@@ -3103,6 +3214,8 @@ impl App {
             ids!(qr_card_add),
             ids!(th_card_mode),
             ids!(th_card_list),
+            ids!(th_card_behavior),
+            ids!(close_confirm_card),
         ] {
             let mut w = self.ui.widget(cx, card_id);
             script_apply_eval!(cx, w, {
@@ -3454,6 +3567,121 @@ impl App {
         self.sync_home_and_scrubber(cx);
         self.sync_modifier_labels(cx);
         cx.redraw_all();
+    }
+
+    fn session_row_ids() -> [&'static [LiveId]; 10] {
+        [
+            ids!(sess_0),
+            ids!(sess_1),
+            ids!(sess_2),
+            ids!(sess_3),
+            ids!(sess_4),
+            ids!(sess_5),
+            ids!(sess_6),
+            ids!(sess_7),
+            ids!(sess_8),
+            ids!(sess_9),
+        ]
+    }
+
+    fn begin_session_swipe(&mut self, cx: &Cx, abs: DVec2) {
+        let filtered = self.home_filtered_session_indices();
+        self.swipe_session_idx = None;
+        for (slot, row_id) in Self::session_row_ids().iter().enumerate() {
+            let Some(&idx) = filtered.get(slot) else {
+                break;
+            };
+            let rect = self.ui.view(cx, row_id).area().rect(cx);
+            if rect.contains(abs) {
+                self.swipe_session_idx = Some(idx);
+                self.swipe_start = abs;
+                break;
+            }
+        }
+    }
+
+    fn finish_session_swipe(&mut self, cx: &mut Cx, abs: DVec2) {
+        let Some(idx) = self.swipe_session_idx.take() else {
+            return;
+        };
+        let dx = abs.x - self.swipe_start.x;
+        let dy = abs.y - self.swipe_start.y;
+        if dx < -64.0 && dx.abs() > dy.abs() * 1.4 {
+            self.request_close_session(cx, idx);
+        }
+    }
+
+    fn request_close_session(&mut self, cx: &mut Cx, idx: usize) {
+        if idx >= self.sessions.len() {
+            return;
+        }
+        if self.confirm_close_session {
+            self.pending_close_session_idx = Some(idx);
+            self.pending_close_dont_ask = false;
+            self.sync_close_confirm_card(cx);
+        } else {
+            self.close_session_at(cx, idx);
+        }
+    }
+
+    fn close_session_at(&mut self, cx: &mut Cx, idx: usize) {
+        if idx >= self.sessions.len() {
+            return;
+        }
+        let item = self.sessions.remove(idx);
+        self.manual_pins.remove(&item.id);
+        if let Some(mut term) = self
+            .ui
+            .widget(cx, ids!(terminal))
+            .borrow_mut::<TerminalView>()
+        {
+            if let Some(session) = term.session.as_ref() {
+                session.close_shell(&item.id);
+            }
+            term.terminals.remove(&item.id);
+            term.sent_geometries.remove(&item.id);
+        }
+        if self.active_session_idx >= self.sessions.len() {
+            self.active_session_idx = self.sessions.len().saturating_sub(1);
+        }
+        self.set_status(cx, Some(&format!("Closed \"{}\".", item.title)));
+        self.sync_home_and_scrubber(cx);
+    }
+
+    fn sync_close_confirm_card(&self, cx: &mut Cx) {
+        let card = self.ui.view(cx, ids!(close_confirm_card));
+        let Some(idx) = self
+            .pending_close_session_idx
+            .filter(|&i| i < self.sessions.len())
+        else {
+            card.set_visible(cx, false);
+            return;
+        };
+        card.set_visible(cx, true);
+        let item = &self.sessions[idx];
+        self.ui.label(cx, ids!(close_confirm_title)).set_text(
+            cx,
+            &format!("Close \"{} [{}]\"?", item.title, item.harness),
+        );
+        let icon = if self.pending_close_dont_ask {
+            "\u{f205}"
+        } else {
+            "\u{f204}"
+        };
+        self.ui
+            .button(cx, ids!(dont_ask_close_toggle))
+            .set_text(cx, &format!("{icon}  Don't ask again"));
+    }
+
+    fn sync_settings_toggles(&self, cx: &mut Cx) {
+        let icon = if self.confirm_close_session {
+            "\u{f205}"
+        } else {
+            "\u{f204}"
+        };
+        self.ui
+            .button(cx, ids!(settings_confirm_close_toggle))
+            .set_text(cx, &format!("{icon}  Confirm before closing sessions"));
     }
 
     fn sync_form_toggles(&self, cx: &mut Cx) {
@@ -5987,6 +6215,15 @@ impl App {
                 self.sync_harness_picker(cx);
                 self.set_screen(cx, Screen::Home);
                 cx.capture_next_frame_to_file(dir.join("10-harness-picker.png"));
+            }
+            10 => {
+                self.harness_picker_open = false;
+                self.sync_harness_picker(cx);
+                self.pending_close_session_idx = Some(0);
+                self.pending_close_dont_ask = false;
+                self.sync_close_confirm_card(cx);
+                self.set_screen(cx, Screen::Home);
+                cx.capture_next_frame_to_file(dir.join("11-close-confirm.png"));
             }
             _ => {
                 std::process::exit(0);

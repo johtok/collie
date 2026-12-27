@@ -1125,6 +1125,15 @@ impl Session {
         Ok(())
     }
 
+    pub fn close_shell(&self, terminal_id: &str) {
+        if let Some(herdr_id) = terminal_id.strip_prefix(HERDR_TERMINAL_PREFIX) {
+            self.runtime.close_terminal(herdr_id.to_owned());
+        } else {
+            self.runtime.close_ssh_shell(terminal_id.to_owned());
+        }
+        (self.state.wake)();
+    }
+
     pub fn open_herdr_pane(
         &self,
         herdr_terminal_id: String,
