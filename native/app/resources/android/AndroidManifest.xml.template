@@ -4,10 +4,13 @@
     <uses-sdk android:minSdkVersion="{min_sdk_version}" android:targetSdkVersion="{target_sdk_version}" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="{label}" android:theme="@style/MakepadAppTheme"
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:label="{label}" android:icon="@mipmap/ic_launcher" android:theme="@style/MakepadAppTheme"
         android:hardwareAccelerated="true" android:allowBackup="false" android:debuggable="{debuggable}"
         android:supportsRtl="true" android:enableOnBackInvokedCallback="true">
         <activity android:name=".{class_name}" android:exported="true" android:launchMode="singleTask"
+            android:alwaysRetainTaskState="true" android:documentLaunchMode="never"
+            android:resizeableActivity="true" android:allowEmbedded="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode|colorMode|locale|layoutDirection|fontScale|fontWeightAdjustment|mcc|mnc"
             android:windowSoftInputMode="adjustNothing|stateUnchanged" android:theme="@style/MakepadLaunchTheme">
             <intent-filter>

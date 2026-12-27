@@ -92,6 +92,14 @@ impl Terminal {
         self.term.scroll_display(Scroll::Delta(lines));
     }
 
+    pub fn display_offset(&self) -> usize {
+        self.term.grid().display_offset()
+    }
+
+    pub fn scroll_to_bottom(&mut self) {
+        self.term.scroll_display(Scroll::Bottom);
+    }
+
     pub fn take_replies(&mut self) -> Vec<u8> {
         std::mem::take(&mut *self.replies.0.lock().unwrap())
     }
@@ -202,8 +210,10 @@ mod tests {
         term.feed(b"a\r\nb\r\nc");
         assert_eq!(term.visible_cells().next().unwrap().ch, 'b');
         term.scroll(1);
+        assert_eq!(term.display_offset(), 1);
         assert_eq!(term.visible_cells().next().unwrap().ch, 'a');
-        term.scroll(-1);
+        term.scroll_to_bottom();
+        assert_eq!(term.display_offset(), 0);
         term.feed(b"\x1b[?1049h\x1b[Halt\x1b[?1049l");
         assert_eq!(term.visible_cells().next().unwrap().ch, 'b');
     }

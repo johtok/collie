@@ -68,7 +68,8 @@ use crate::host_state::{
     HostSyncStatus,
 };
 use crate::remote_ops::{PreviewState, RemoteOperationManager, TransferProgress};
-use crate::ssh::{SshErrorCode, SshFailure, SshSession};
+use crate::ssh::known_hosts::KnownHosts;
+use crate::ssh::{SshErrorCode, SshFailure, SshSession, TrustedHostKey};
 #[cfg(test)]
 use agents::*;
 use connection::{
@@ -622,6 +623,7 @@ struct RuntimeInner {
     id: String,
     incarnation: u64,
     config: zeroize::Zeroizing<HostRuntimeConfig>,
+    native: Option<NativeScope>,
     state: Mutex<RuntimeState>,
     herdr: Arc<HerdrConnection>,
     jump_sessions: Mutex<Vec<Arc<SshSession>>>,
@@ -680,11 +682,28 @@ fn emit(event: HostRuntimeEvent) {
     }
 }
 
+struct NativeScope {
+    // Jump hosts first, then the destination; aliases are scoped per hop.
+    pins: Vec<Arc<KnownHosts>>,
+    sink: Arc<dyn HostRuntimeEventSink>,
+}
+
+impl RuntimeInner {
+    fn emit_native_or_bridge(&self, event: HostRuntimeEvent) {
+        if let Some(native) = &self.native {
+            crate::usage::observe_runtime_event(&event);
+            native.sink.event(event);
+        } else {
+            emit(event);
+        }
+    }
+}
+
 fn publish_lifecycle_status(inner: &RuntimeInner) {
     let status = inner.state.lock().status();
     inner.status_tx.send_replace(status.clone());
     inner.terminal_settled.notify_waiters();
-    emit(HostRuntimeEvent::ConnectionStateChanged {
+    inner.emit_native_or_bridge(HostRuntimeEvent::ConnectionStateChanged {
         runtime_id: inner.id.clone(),
         status,
     });
@@ -767,7 +786,7 @@ fn emit_host_state(inner: &RuntimeInner) {
     if voice_available {
         realtime_agent::prepare_global_host(&inner.id);
     }
-    emit(HostRuntimeEvent::HostStateChanged {
+    inner.emit_native_or_bridge(HostRuntimeEvent::HostStateChanged {
         runtime_id: inner.id.clone(),
         state,
         agent_status_transitions,
@@ -916,7 +935,55 @@ impl HostRuntime {
 pub fn create_host_runtime(
     config: HostRuntimeConfig,
 ) -> Result<Arc<HostRuntime>, HostRuntimeError> {
+    create_runtime(zeroize::Zeroizing::new(config), None)
+}
+
+/// Start a fresh native runtime, with an optional per-hop verified server key
+/// (in connection order; `None` triggers an explicit TOFU `HostKeyUnknown` challenge
+/// before authentication) and private shell, lifecycle and host-state events.
+/// Neither Android bridge callbacks nor the process-wide known-hosts store are changed.
+pub fn create_native_host_runtime(
+    config: HostRuntimeConfig,
+    pins: Vec<Option<TrustedHostKey>>,
+    sink: Arc<dyn HostRuntimeEventSink>,
+) -> Result<Arc<HostRuntime>, HostRuntimeError> {
     let mut config = zeroize::Zeroizing::new(config);
+    config.runtime_id = format!(
+        "native-host-{}",
+        NEXT_RUNTIME_ID.fetch_add(1, Ordering::Relaxed)
+    );
+    if pins.len() != config.jump_hosts.len() + 1 {
+        return Err(HostRuntimeError::InvalidConfiguration(
+            "Every SSH hop needs a pin slot (Some for pinned, None for TOFU).".into(),
+        ));
+    }
+    let pins = pins
+        .into_iter()
+        .zip(config.jump_hosts.iter().chain(std::iter::once(&config.ssh)))
+        .map(|(pin, hop)| {
+            let entries = if let Some(pin) = pin {
+                let (host, port) = crate::ssh::ssh_host_identity(&connection::ssh_config(hop));
+                if !host.eq_ignore_ascii_case(pin.host.trim()) || port != pin.port {
+                    return Err(HostRuntimeError::InvalidConfiguration(
+                        "SSH pin does not match its hop's address.".into(),
+                    ));
+                }
+                vec![pin]
+            } else {
+                vec![]
+            };
+            KnownHosts::from_trusted(entries)
+                .map(Arc::new)
+                .map_err(|error| HostRuntimeError::InvalidConfiguration(error.to_string()))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    create_runtime(config, Some(NativeScope { pins, sink }))
+}
+
+fn create_runtime(
+    mut config: zeroize::Zeroizing<HostRuntimeConfig>,
+    native: Option<NativeScope>,
+) -> Result<Arc<HostRuntime>, HostRuntimeError> {
     validate_config(&config)?;
     let HostRuntimeConfig {
         ssh, jump_hosts, ..
@@ -935,6 +1002,11 @@ pub fn create_host_runtime(
     // Serialize lookup and insertion so simultaneous adopters cannot create two transports.
     let mut registered = runtimes().write();
     if let Some(inner) = registered.get(&id) {
+        if native.is_some() || inner.native.is_some() {
+            return Err(HostRuntimeError::InvalidConfiguration(
+                "Native runtime ID is already in use.".into(),
+            ));
+        }
         if inner.state.lock().explicit_disconnect {
             return Err(HostRuntimeError::RuntimeDisconnected(format!(
                 "host runtime {id} is disconnecting"
@@ -986,6 +1058,7 @@ pub fn create_host_runtime(
         host_state_refresh: AsyncMutex::new(()),
         shutdown: AsyncMutex::new(()),
         config,
+        native,
         cancellation,
         status_tx,
         terminal_settled: Notify::new(),

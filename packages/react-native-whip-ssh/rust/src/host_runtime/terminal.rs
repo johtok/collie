@@ -569,7 +569,7 @@ pub(super) fn ssh_shell_closed(
         });
         begin_reconnect_for_generation(inner, Some(generation), reason, true);
     } else {
-        emit(HostRuntimeEvent::SshShellClosed {
+        inner.emit_native_or_bridge(HostRuntimeEvent::SshShellClosed {
             runtime_id: inner.id.clone(),
             terminal_id,
             reason,
@@ -719,7 +719,7 @@ pub(super) async fn open_ssh_shell_inner(
             ) {
                 return;
             }
-            emit(HostRuntimeEvent::SshShellData {
+            inner.emit_native_or_bridge(HostRuntimeEvent::SshShellData {
                 runtime_id: runtime_id.clone(),
                 terminal_id: data_terminal_id.clone(),
                 bytes,

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Whip Native — UI Mockups</title>
+<style>
+  body {
+    margin: 0; padding: 24px 18px; background: #0b0d10; color: #e6edf3;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 640px; margin-inline: auto;
+  }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { color: #8b949e; font-size: 14px; margin: 0 0 20px; line-height: 1.5; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  a.card {
+    display: block; padding: 14px 16px; border-radius: 12px;
+    background: #12161c; border: 1px solid rgba(255,255,255,0.09);
+    color: inherit; text-decoration: none;
+  }
+  a.card:hover { border-color: rgba(88,166,255,0.5); background: #171d26; }
+  .title { font-weight: 600; font-size: 15px; color: #93c5fd; }
+  .meta { font-size: 12.5px; color: #8b949e; margin-top: 4px; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <h1>Whip Native — UI Mockups</h1>
+  <p>Interactive HTML prototypes for dialing in gestures, focused session switching, and Herdr supervision before implementing in Rust + Makepad.</p>
+  <div class="list">
+    <a class="card" href="./v11-collie-final.html">
+      <div class="title">v11 · Collie Final Golden Spec ★ latest</div>
+      <div class="meta">Dynamic status bulb luminosity/cadence (scrubber + bubble heads + bubble) · Android notifications with inline Quick-Default actions &amp; Direct Reply · auto-tunneling localhost URLs · auto-hiding Needs Attention strip · offline frozen frame &amp; queued input · Left/Right edge scrubber · Add PC hop chain &amp; Test Connection.</div>
+    </a>
+    <a class="card" href="./v10-collie-nerdfont.html">
+      <div class="title">v10 · Collie — Nerd Font Icons + Dark/Light/System + Paired &amp; Custom Themes</div>
+      <div class="meta">Zero emojis — real bundled CaskaydiaMono Nerd Font icons across menus &amp; quick replies · =\__) / " " ASCII Collie mark · System/Dark/Light mode + paired Dark/Light theme families (Pi/Ink, Gruvbox, Catppuccin, Solarized, Tokyo Night) + Dark-only &amp; Custom palette picker!</div>
+    </a>
+    <a class="card" href="./v9-collie-minimal.html">
+      <div class="title">v9 · Collie Minimalist — ASCII Logo Options + 4 Minimal Aesthetics</div>
+      <div class="meta">Compare 3 ASCII Collie marks (Blaze / Shepherd / Wire) + 4 minimalist aesthetics (TUI/Pi OLED, Amber CRT, Swiss Dark, E-Ink Light) live across Terminal, Home, Key Vault, Tunnels &amp; Android Bubbles!</div>
+    </a>
+    <a class="card" href="./v8-collie.html">
+      <div class="title">v8 · Collie — Termux Touch Dynamics + Termux Extra Keys + y/n Quick Replies</div>
+      <div class="meta">✅ y &amp; ❌ n first in Emoji Quick Replies · full Termux 2-row Extra Keys grid (swipe-up popup keys, CTRL/ALT latch &amp; double-tap lock, swipe-left for Termux Text Input View) · Termux terminal touch dynamics (tap=keyboard/mouse, drag=scrollback, long-press=context menu, pinch=zoom).</div>
+    </a>
+    <a class="card" href="./v7-collie.html">
+      <div class="title">v7 · Collie — Emoji Quick Responses (💡 Explain + Custom Presets)</div>
+      <div class="meta">One-tap emoji quick responses (💡 Explain, 🧪 Tests, 🔍 Diff, 🛑 Wait, 🧹 Cleanup, + custom presets) in both Bubble and Terminal bars, with full create/edit/delete manager and instant-send vs draft toggle.</div>
+    </a>
+    <a class="card" href="./v6-collie.html">
+      <div class="title">v6 · Collie — Bubble 3-Dots Menu + Clickable PC &amp; Session Links</div>
+      <div class="meta">Tap PC name in Bubble (or Terminal) → opens that PC's sessions · tap Session name → opens that session full-screen in Collie · ⋮ 3-dots menu inside Bubble with links to PC, Full App, Tunnels, New Session, Draft &amp; Unpin.</div>
+    </a>
+    <a class="card" href="./v5-collie.html">
+      <div class="title">v5 · Collie — Edge Scrubber In-App + Native Android Bubbles Out-of-App</div>
+      <div class="meta">Shepherd-dog Collie logo in top-left = Home from every screen · default right-edge thumb scrubber in-app · native Android Bubbles (drag-to-bottom dismiss) out-of-app · reusable SSH Key Vault, Add PC &amp; Proxies, Tunnels.</div>
+    </a>
+    <a class="card" href="./v4-full-app.html">
+      <div class="title">v4 · Complete v0.1 UX (PCs + Reusable SSH Key Vault + Proxies + Tunnels + Bubbles)</div>
+      <div class="meta">Save SSH keys once &amp; reuse across all PCs (generate Ed25519 / import / default key), Add/Edit PC with Direct/Jump Host/SOCKS5 &amp; ~/.ssh/config paste + TOFU fingerprint check, auto-detected harnesses, Tunnels, and native Android Bubbles.</div>
+    </a>
+    <a class="card" href="./v3-android-bubbles.html">
+      <div class="title">v3 · Native Android Bubbles + Drag-to-Bottom Dismiss</div>
+      <div class="meta">Zero ✕ buttons! Drag the floating bubble (or any individual expanded bubble head) down to the magnetic bottom ⊗ dismiss target — exact Google Messages / Messenger / Codex Android Bubbles behavior, plus flyout notifications.</div>
+    </a>
+    <a class="card" href="./v2-bubble-and-tunnels.html">
+      <div class="title">v2 · Floating Bubbles (In-App + Android OS) + SSH Tunnels</div>
+      <div class="meta">Draggable edge-snapping bubble, stacked Android Bubbles overlay over Chrome (Messenger/Google Messages style), auto-detected SSH port forwarding &amp; preview with the agent bubble floating right on top.</div>
+    </a>
+    <a class="card" href="./ui-concepts.html">
+      <div class="title">v1 · UI Concept Playground (A / B / C / D)</div>
+      <div class="meta">Edge Scrubber · Floating Bubble · Minimal Top Strip · Hybrid + Prompt Drawer · Overview &amp; Harness Picker · Android Bubble simulation. Responsive full-screen on mobile.</div>
+    </a>
+  </div>
+</body>
+</html>

@@ -103,21 +103,41 @@ impl SshSession {
         }))
     }
 
+    #[cfg(test)]
     pub(crate) async fn connect(
         config: &SshConnectionConfig,
         jump: Option<&SshSession>,
     ) -> Result<Arc<Self>, SshFailure> {
-        Self::connect_guarded(config, jump, None).await
+        Self::connect_with_pins(config, jump, None).await
     }
+
+    pub(crate) async fn connect_with_pins(
+        config: &SshConnectionConfig,
+        jump: Option<&SshSession>,
+        pins: Option<Arc<super::KnownHosts>>,
+    ) -> Result<Arc<Self>, SshFailure> {
+        Self::connect_inner(config, jump, None, pins).await
+    }
+
     pub(crate) async fn connect_guarded(
         config: &SshConnectionConfig,
         jump: Option<&SshSession>,
         control: Option<&crate::ssh_workflows::Control>,
     ) -> Result<Arc<Self>, SshFailure> {
+        Self::connect_inner(config, jump, control, None).await
+    }
+
+    async fn connect_inner(
+        config: &SshConnectionConfig,
+        jump: Option<&SshSession>,
+        control: Option<&crate::ssh_workflows::Control>,
+        pins: Option<Arc<super::KnownHosts>>,
+    ) -> Result<Arc<Self>, SshFailure> {
         let inner = super::connect_inner_guarded(
             config,
             jump.map(|session| session.inner.as_ref()),
             control,
+            pins,
         )
         .await?;
         Ok(Arc::new(Self {

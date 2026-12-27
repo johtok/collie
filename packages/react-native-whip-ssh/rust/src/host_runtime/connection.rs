@@ -259,12 +259,25 @@ pub(super) fn observe_transport_lifecycle(
     }
 }
 
+async fn connect_hop(
+    inner: &RuntimeInner,
+    index: usize,
+    config: &HostSshConfig,
+    jump: Option<&SshSession>,
+) -> Result<Arc<SshSession>, crate::ssh::SshFailure> {
+    let pins = inner
+        .native
+        .as_ref()
+        .map(|native| native.pins[index].clone());
+    SshSession::connect_with_pins(&ssh_config(config), jump, pins).await
+}
+
 pub(super) async fn connect_chain(
     inner: &RuntimeInner,
 ) -> Result<(Arc<SshSession>, Vec<Arc<SshSession>>), HostRuntimeError> {
     let mut jumps: Vec<Arc<SshSession>> = Vec::new();
-    for jump in &inner.config.jump_hosts {
-        match SshSession::connect(&ssh_config(jump), jumps.last().map(Arc::as_ref)).await {
+    for (index, jump) in inner.config.jump_hosts.iter().enumerate() {
+        match connect_hop(inner, index, jump, jumps.last().map(Arc::as_ref)).await {
             Ok(session) => jumps.push(session),
             Err(error) => {
                 disconnect_sessions(jumps).await;
@@ -272,8 +285,10 @@ pub(super) async fn connect_chain(
             }
         }
     }
-    match SshSession::connect(
-        &ssh_config(&inner.config.ssh),
+    match connect_hop(
+        inner,
+        inner.config.jump_hosts.len(),
+        &inner.config.ssh,
         jumps.last().map(Arc::as_ref),
     )
     .await
@@ -291,8 +306,7 @@ pub(super) async fn connect_chain_until_cancelled(
     cancellation: &mut watch::Receiver<u64>,
 ) -> Option<Result<(Arc<SshSession>, Vec<Arc<SshSession>>), HostRuntimeError>> {
     let mut jumps: Vec<Arc<SshSession>> = Vec::new();
-    for jump in &inner.config.jump_hosts {
-        let jump_config = ssh_config(jump);
+    for (index, jump) in inner.config.jump_hosts.iter().enumerate() {
         let connected = tokio::select! {
             biased;
             changed = cancellation.changed() => {
@@ -300,7 +314,7 @@ pub(super) async fn connect_chain_until_cancelled(
                 disconnect_sessions(jumps).await;
                 return None;
             }
-            result = SshSession::connect(&jump_config, jumps.last().map(Arc::as_ref)) => result,
+            result = connect_hop(inner, index, jump, jumps.last().map(Arc::as_ref)) => result,
         };
         match connected {
             Ok(session) => jumps.push(session),
@@ -310,7 +324,6 @@ pub(super) async fn connect_chain_until_cancelled(
             }
         }
     }
-    let target_config = ssh_config(&inner.config.ssh);
     let connected = tokio::select! {
         biased;
         changed = cancellation.changed() => {
@@ -318,8 +331,10 @@ pub(super) async fn connect_chain_until_cancelled(
             disconnect_sessions(jumps).await;
             return None;
         }
-        result = SshSession::connect(
-            &target_config,
+        result = connect_hop(
+            inner,
+            inner.config.jump_hosts.len(),
+            &inner.config.ssh,
             jumps.last().map(Arc::as_ref),
         ) => result,
     };

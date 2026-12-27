@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Whip Native v3 — Native Android Bubbles + Drag-to-Dismiss</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12161d;
+    --surface-2: #181e28;
+    --surface-3: #222b38;
+    --border: rgba(255,255,255,0.08);
+    --border-hi: rgba(255,255,255,0.16);
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --working: #38bdf8;
+    --blocked: #f59e0b;
+    --done: #34d399;
+    --idle: #64748b;
+    --danger: #ef4444;
+    --mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: #06080b; color: var(--text);
+    font-family: var(--sans); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* Playground controls */
+  .controls {
+    width: 100%; max-width: 1080px; padding: 12px 18px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #090b0f;
+  }
+  .brand { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .brand a { color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 400; }
+  .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mbtn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .mbtn.active { background: rgba(88,166,255,0.16); border-color: rgba(88,166,255,0.5); color: #93c5fd; }
+  .mbtn.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+
+  .stage {
+    width: 100%; max-width: 1080px; padding: 18px;
+    display: grid; grid-template-columns: 404px 1fr; gap: 26px; align-items: start;
+  }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* Full-bleed mobile mode */
+  @media (max-width: 520px) {
+    html, body { height: 100dvh; overflow: hidden; background: var(--bg); }
+    .controls { padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; gap: 6px; }
+    .brand { display: none; }
+    .mode-bar { flex-wrap: nowrap; flex-shrink: 0; }
+    .mbtn { padding: 5px 9px; font-size: 11.5px; white-space: nowrap; }
+    .stage { flex: 1; width: 100%; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .phone {
+      width: 100% !important; height: 100% !important; flex: 1;
+      border-radius: 0 !important; border: none !important; box-shadow: none !important;
+    }
+    .status-bar, .notes { display: none !important; }
+  }
+
+  .phone {
+    width: 392px; height: 816px; border-radius: 40px;
+    background: var(--bg); border: 6px solid #1d232d;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+    position: relative; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 30px; padding: 0 22px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); background: #080a0d; z-index: 20;
+  }
+  .camera-dot { width: 11px; height: 11px; border-radius: 50%; background: #000; border: 1px solid rgba(255,255,255,0.08); }
+  .screen { flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .dot.working { background: var(--working); box-shadow: 0 0 7px var(--working); }
+  .dot.blocked { background: var(--blocked); box-shadow: 0 0 8px var(--blocked); animation: pulse 1.3s infinite; }
+  .dot.done { background: var(--done); }
+  .dot.idle { background: var(--idle); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+
+  /* Minimal header */
+  .mini-bar {
+    height: 36px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+    background: #0d1117; border-bottom: 1px solid var(--border); font-size: 12px; flex-shrink: 0; gap: 6px;
+  }
+  .mini-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mini-host { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .mini-title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 5px;
+    background: rgba(88,166,255,0.12); color: #93c5fd; border: 1px solid rgba(88,166,255,0.22); flex-shrink: 0;
+  }
+  .badge.green { background: rgba(52,211,153,0.12); color: #6ee7b7; border-color: rgba(52,211,153,0.28); }
+  .icon-btn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 7px; padding: 4px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+  .view-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .view-pane.active { display: flex; }
+
+  .terminal {
+    flex: 1; background: #090c10; padding: 10px 12px; font-family: var(--mono);
+    font-size: 11.5px; line-height: 1.5; overflow-y: auto;
+    color: #d0d7de; white-space: pre-wrap; word-break: break-word;
+  }
+  .t-dim { color: #6e7681; }
+  .t-blue { color: #58a6ff; }
+  .t-green { color: #3fb950; }
+  .t-amber { color: #f59e0b; }
+  .t-purple { color: #bc8cff; }
+  .t-cyan { color: #39c5cf; }
+  .t-box {
+    display: block; margin: 6px 0; padding: 7px 9px;
+    border-left: 2px solid var(--blocked); background: rgba(245,158,11,0.08);
+    border-radius: 0 6px 6px 0;
+  }
+  .cursor {
+    display: inline-block; width: 7px; height: 13px; background: #58a6ff;
+    vertical-align: middle; animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Tunneled Browser */
+  .browser-bar {
+    padding: 6px 8px; background: #0f141b; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .url-pill {
+    flex: 1; background: #090c10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 9px; font-family: var(--mono); font-size: 11px; color: #93c5fd;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .browser-page {
+    flex: 1; background: #0e131b; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+  .webapp-card {
+    background: #141b26; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px;
+  }
+
+  /* Prompt Composer Drawer */
+  .composer-drawer {
+    background: #10151c; border-top: 1px solid var(--border-hi);
+    padding: 8px 10px; display: none; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .composer-drawer.open { display: flex; }
+  .composer-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .composer-row { display: flex; gap: 6px; align-items: flex-end; }
+  .composer-input {
+    flex: 1; background: #090c10; border: 1px solid var(--border-hi); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 12.5px; padding: 7px 9px;
+    resize: none; height: 48px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .composer-send {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; height: 34px;
+  }
+
+  .keys-bar {
+    background: #11151b; border-top: 1px solid var(--border);
+    padding: 6px 8px; display: flex; gap: 5px; align-items: center; overflow-x: auto; flex-shrink: 0;
+  }
+  .key-btn {
+    background: #1a202a; border: 1px solid rgba(255,255,255,0.08); color: var(--text);
+    font-family: var(--mono); font-size: 11px; padding: 6px 8px; border-radius: 7px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .key-btn.sticky { background: rgba(88,166,255,0.25); border-color: var(--accent); color: #93c5fd; }
+  .key-btn.draft-btn { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+
+  /* Shared Drag-to-Bottom Dismiss Zone (Android / Messenger style!) */
+  .dismiss-zone {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: 60;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0));
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 28px;
+    opacity: 0; transform: translateY(36px);
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(.2,.9,.3,1);
+  }
+  .dismiss-zone.show { opacity: 1; transform: translateY(0); }
+  .dismiss-ring {
+    width: 60px; height: 60px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.55); background: rgba(20,24,31,0.85);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; color: rgba(255,255,255,0.85);
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  }
+  .dismiss-zone.armed .dismiss-ring {
+    transform: scale(1.22);
+    background: rgba(239,68,68,0.28);
+    border-color: var(--danger);
+    color: #fca5a5;
+    box-shadow: 0 0 28px rgba(239,68,68,0.45);
+  }
+  .dismiss-label {
+    margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.7); letter-spacing: 0.02em;
+  }
+
+  /* Draggable Floating Bubble (shared visual language with Android OS Bubble) */
+  .bubble-scrim {
+    position: absolute; inset: 0; background: rgba(5,7,10,0.48); backdrop-filter: blur(2px);
+    z-index: 22; display: none;
+  }
+  .bubble-scrim.open { display: block; }
+
+  .float-bubble {
+    position: absolute; right: 10px; top: 280px; z-index: 65;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: linear-gradient(145deg, #1f2937, #111827);
+    border: 2px solid rgba(88,166,255,0.7);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.7);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none;
+    transition: left 0.22s cubic-bezier(.2,.9,.3,1), top 0.22s cubic-bezier(.2,.9,.3,1), transform 0.12s;
+  }
+  .float-bubble.dragging { transition: none; cursor: grabbing; transform: scale(1.07); }
+  .float-bubble.dismissing { transform: scale(0.88); border-color: var(--danger) !important; }
+  .float-bubble.hidden { display: none; }
+  .float-bubble.has-blocked { border-color: var(--blocked); box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 18px rgba(245,158,11,0.34); }
+  .b-code { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .b-sub { font-size: 9px; color: var(--muted); margin-top: -1px; }
+  .b-badge {
+    position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px;
+    border-radius: 999px; background: var(--blocked); color: #090b0f;
+    font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #090c10;
+  }
+
+  /* Android Notification Flyout Pill beside Bubble */
+  .bubble-flyout {
+    position: absolute; right: 76px; top: 126px; z-index: 56;
+    max-width: 248px; padding: 9px 12px; border-radius: 14px;
+    background: rgba(18, 24, 34, 0.96); border: 1px solid rgba(245,158,11,0.45);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    font-size: 11.5px; line-height: 1.4; color: var(--text);
+    opacity: 0; transform: translateX(12px) scale(0.95); pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .bubble-flyout.show { opacity: 1; transform: translateX(0) scale(1); pointer-events: auto; cursor: pointer; }
+  .flyout-head { font-weight: 700; font-size: 11px; color: #fcd34d; margin-bottom: 2px; }
+
+  /* Bubble Fan-Out */
+  .bubble-fan {
+    position: absolute; z-index: 24; width: min(268px, calc(100% - 84px));
+    max-height: calc(100% - 110px); overflow-y: auto;
+    background: rgba(15, 20, 28, 0.98); border: 1px solid var(--border-hi);
+    border-radius: 16px; padding: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+    display: none; flex-direction: column; gap: 6px;
+  }
+  .bubble-fan.open { display: flex; }
+  .fan-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 2px 6px; }
+  .fan-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 9px; border-radius: 10px; cursor: pointer; font-size: 12px;
+    border: 1px solid transparent;
+  }
+  .fan-item.active { background: rgba(88,166,255,0.15); border-color: rgba(88,166,255,0.38); }
+  .fan-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .fan-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fan-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .fan-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    padding-top: 6px; border-top: 1px solid var(--border);
+  }
+  .fan-act {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 8px; border-radius: 9px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  }
+
+  /* ANDROID SYSTEM BUBBLES SIMULATION (Google Messages / Messenger / Codex style) */
+  .android-sim {
+    position: absolute; inset: 0; z-index: 45; display: none; flex-direction: column;
+    background: radial-gradient(circle at 20% 15%, #192438, #0c111b 60%, #07090e);
+  }
+  .android-sim.open { display: flex; }
+  .os-chrome-bar {
+    padding: 8px 10px; background: #181c24; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
+  }
+  .os-chrome-url {
+    flex: 1; background: #0f1218; border-radius: 999px; padding: 5px 11px;
+    font-family: var(--mono); font-size: 11px; color: #94a3b8;
+  }
+  .os-body { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Expanded Android Bubbles Stack — NO X button! Tap scrim or active head to collapse, drag head down to dismiss */
+  .os-expanded {
+    position: absolute; inset: 0; z-index: 55; display: none; flex-direction: column;
+    background: rgba(5, 8, 12, 0.68); backdrop-filter: blur(6px);
+    padding: 10px 10px 16px;
+  }
+  .os-expanded.open { display: flex; }
+  .os-top-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 2px 2px 10px; flex-shrink: 0;
+  }
+  .os-bubble-row {
+    display: flex; align-items: center; gap: 9px; overflow-x: auto; padding: 2px 0;
+  }
+  .os-head {
+    width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0; position: relative;
+    background: #18202c; border: 2px solid var(--border-hi);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text);
+    transition: transform 0.14s, border-color 0.14s;
+  }
+  .os-head.active { border-color: var(--accent); background: #1e2d44; transform: scale(1.07); }
+  .os-head.blocked { border-color: var(--blocked); }
+  .os-head.dragging-head {
+    position: fixed; z-index: 80; pointer-events: none; transform: scale(1.12);
+    box-shadow: 0 16px 36px rgba(0,0,0,0.8);
+  }
+  .os-head .h-dot {
+    position: absolute; bottom: -1px; right: -1px; width: 13px; height: 13px;
+    border-radius: 50%; border: 2px solid #090c10;
+  }
+  .os-sheet {
+    flex: 1; background: #0a0d12; border: 1px solid var(--border-hi); border-radius: 22px;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+  }
+  .os-manage-bar {
+    padding: 6px 12px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); flex-shrink: 0; padding-top: 8px;
+  }
+  .os-manage-pill {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text); padding: 4px 10px; border-radius: 999px; font-size: 11px; cursor: pointer;
+  }
+
+  /* Sheets: Overview & Tunnels */
+  .sheet {
+    position: absolute; inset: 0; background: #0a0d12; z-index: 30;
+    display: none; flex-direction: column;
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #0f141c; flex-shrink: 0;
+  }
+  .sheet-title { font-size: 14.5px; font-weight: 700; }
+  .sheet-sub { font-size: 11px; color: var(--muted); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .sheet-foot {
+    padding: 10px 12px; border-top: 1px solid var(--border); background: #0f141c;
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .primary-btn {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 13px; border-radius: 9px; cursor: pointer;
+  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+  .card-head {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); gap: 6px;
+  }
+  .host-name { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .proxy-tag { font-family: var(--mono); font-size: 9.5px; color: var(--muted); background: var(--surface-3); padding: 2px 6px; border-radius: 4px; }
+  .row {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+  .row-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .pill-btn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 10.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer; flex-shrink: 0;
+  }
+  .pill-btn.on { background: rgba(88,166,255,0.18); border-color: rgba(88,166,255,0.5); color: #93c5fd; font-weight: 600; }
+  .pill-btn.live { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #6ee7b7; font-weight: 600; }
+
+  .toast {
+    position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 70;
+    background: #18202c; border: 1px solid var(--border-hi); color: var(--text);
+    padding: 7px 12px; border-radius: 999px; font-size: 11.5px;
+    display: none; align-items: center; gap: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+    white-space: nowrap;
+  }
+  .toast.show { display: flex; }
+
+  /* Desktop notes */
+  .notes {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .notes h2 { margin: 0; font-size: 16px; }
+  .notes p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b6c2cf; }
+  .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+  .box h3 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .box ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.65; color: #cfd8e3; }
+  .try-box {
+    background: rgba(245,158,11,0.09); border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 11px; padding: 12px; font-size: 12.5px; line-height: 1.55; color: #fde68a;
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="brand">
+    <span>Whip Native v3 · Real Android Bubbles + Drag-to-Dismiss</span>
+    <a href="./index.html">← All mockups</a>
+  </div>
+  <div class="mode-bar">
+    <button class="mbtn amber active" id="mAndroidBubble">Android OS Bubble</button>
+    <button class="mbtn" id="mTerminal">Main App</button>
+    <button class="mbtn" id="mBrowser">Preview (:3000)</button>
+    <button class="mbtn" id="mTunnels">Tunnels (2)</button>
+    <button class="mbtn" id="mOverview">Overview (7)</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="status-bar">
+      <span>16:37</span>
+      <div class="camera-dot"></div>
+      <span>5G · 90%</span>
+    </div>
+
+    <div class="screen" id="screen">
+      <!-- VIEW 1: Main App Terminal -->
+      <div class="view-pane" id="paneTerminal">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="dot" id="hdrDot"></span>
+            <span class="mini-host" id="hdrHost">workstation</span>
+            <span class="mini-title" id="hdrTitle">refactor-auth</span>
+            <span class="badge" id="hdrHarness">pi</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="btnQuickTunnels">🌐 2</button>
+            <button class="icon-btn" id="btnQuickOverview">All</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminalOut"></div>
+        <div class="composer-drawer" id="composerDrawer">
+          <div class="composer-head">
+            <span>Prompt Draft · bracketed paste → any harness</span>
+            <button class="icon-btn" id="closeComposer">Hide</button>
+          </div>
+          <div class="composer-row">
+            <textarea class="composer-input" id="composerInput" placeholder="Write multi-line prompt..."></textarea>
+            <button class="composer-send" id="composerSend">Send</button>
+          </div>
+        </div>
+        <div class="keys-bar">
+          <button class="key-btn">Esc</button>
+          <button class="key-btn">Tab</button>
+          <button class="key-btn" id="ctrlKey">Ctrl</button>
+          <button class="key-btn" id="altKey">Alt</button>
+          <button class="key-btn">⇧⏎</button>
+          <button class="key-btn">↑</button>
+          <button class="key-btn">↓</button>
+          <button class="key-btn draft-btn" id="toggleComposer">✎ Draft</button>
+        </div>
+      </div>
+
+      <!-- VIEW 2: Tunneled Browser Preview -->
+      <div class="view-pane" id="paneBrowser">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="dot done"></span>
+            <span class="mini-title" id="brHostTitle">workstation :3000</span>
+            <span class="badge green">SSH tunnel</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="brBackTerm">← Term</button>
+            <button class="icon-btn" id="brReload">↻</button>
+          </div>
+        </div>
+        <div class="browser-bar">
+          <div class="url-pill" id="brUrl">http://127.0.0.1:3000/</div>
+          <button class="icon-btn" id="brExternal">Chrome ↗</button>
+        </div>
+        <div class="browser-page">
+          <div class="webapp-card">
+            <strong style="font-size:14px;">Local Dev App (SSH Tunneled)</strong>
+            <p style="font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.5;">
+              Your floating bubble stays right on top — tap it to switch agents, or drag it to the bottom target to tuck it away.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANDROID SYSTEM BUBBLES SIMULATION (opens by default in v3 so you can feel it immediately!) -->
+      <div class="android-sim open" id="androidSim">
+        <div class="os-chrome-bar">
+          <span style="color:#94a3b8; font-weight:700;">Chrome</span>
+          <div class="os-chrome-url">127.0.0.1:3000/dashboard</div>
+          <button class="icon-btn" id="simPingBtn" title="Trigger agent flyout">🔔 Ping</button>
+        </div>
+        <div class="os-body">
+          <div class="webapp-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">Native Android Bubbles Integration</strong>
+              <span class="badge green">API 30+</span>
+            </div>
+            <p style="font-size:12px; color:var(--muted); line-height:1.55; margin:8px 0 0;">
+              Exact Google Messages / Messenger / Codex native Android Bubble behavior:
+            </p>
+            <ul style="font-size:12px; color:#cbd5e1; line-height:1.65; padding-left:18px; margin:8px 0 0;">
+              <li><strong>Tap</strong> the floating bubble to expand your pinned agent stack right over Chrome.</li>
+              <li><strong>Drag to bottom ⊗</strong> to dismiss — zero ugly <code>✕</code> buttons.</li>
+              <li>When expanded, <strong>tap the active bubble head</strong> (or tap Manage → Collapse) to fold back, or <strong>drag any bubble head down</strong> to dismiss just that agent!</li>
+              <li>Tap <strong>🔔 Ping</strong> above to see a live Android Bubble flyout notification!</li>
+            </ul>
+          </div>
+          <div class="webapp-card">
+            <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Tunneled Dev Server (Live in Chrome)</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--muted); line-height:1.6;">
+              127.0.0.1:3000 ⇄ SSH (via bastion-eu) ⇄ workstation:3000
+            </div>
+          </div>
+        </div>
+
+        <!-- Flyout notification pill beside bubble -->
+        <div class="bubble-flyout" id="bubbleFlyout">
+          <div class="flyout-head">claude · gpu-box</div>
+          <div>Waiting for approval: <code>pytest tests/test_metrics.py</code></div>
+        </div>
+
+        <!-- Expanded Native Android Bubble Stack (NO X button!) -->
+        <div class="os-expanded" id="osExpanded">
+          <div class="os-top-strip">
+            <div class="os-bubble-row" id="osBubbleRow"></div>
+          </div>
+          <div class="os-sheet" id="osSheet">
+            <div class="mini-bar">
+              <div class="mini-left">
+                <span class="dot" id="osDot"></span>
+                <span class="mini-host" id="osHost">gpu-box</span>
+                <span class="mini-title" id="osTitle">train-eval</span>
+                <span class="badge" id="osHarness">claude</span>
+              </div>
+              <button class="icon-btn" id="osOpenApp">Full App ↗</button>
+            </div>
+            <div class="terminal" id="osTerm" style="font-size:11.5px;"></div>
+            <div class="keys-bar">
+              <button class="key-btn" style="color:#6ee7b7;" id="osSendY">y</button>
+              <button class="key-btn" id="osSendN">n</button>
+              <button class="key-btn">Esc</button>
+              <button class="key-btn">Tab</button>
+              <button class="key-btn">Ctrl+C</button>
+              <button class="key-btn draft-btn" id="osQuickPrompt">✎ Reply</button>
+            </div>
+          </div>
+          <div class="os-manage-bar">
+            <button class="os-manage-pill" id="osManageBtn">Manage · Bubble settings</button>
+            <span style="font-size:10.5px;">Tap active bubble to minimize · Drag down to dismiss</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified Draggable Floating Bubble (works in Android OS Sim AND Main App!) -->
+      <div class="bubble-scrim" id="bubbleScrim"></div>
+      <div class="float-bubble has-blocked" id="floatBubble">
+        <span class="b-code" id="bubbleCode">cld</span>
+        <span class="b-sub" id="bubbleCount">4</span>
+        <span class="b-badge" id="bubbleAlert">1</span>
+      </div>
+      <div class="bubble-fan" id="bubbleFan"></div>
+
+      <!-- Shared Bottom Drag-to-Dismiss Target (Android SystemUI style) -->
+      <div class="dismiss-zone" id="dismissZone">
+        <div class="dismiss-ring">✕</div>
+        <div class="dismiss-label" id="dismissLabel">Drag here to dismiss</div>
+      </div>
+
+      <!-- Restore toast after dismissing -->
+      <div class="toast" id="restoreToast">
+        <span id="toastMsg">Bubble dismissed</span>
+        <button class="pill-btn on" id="restoreBubbleBtn">Restore</button>
+      </div>
+
+      <!-- Tunnels Sheet -->
+      <div class="sheet" id="tunnelsSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">SSH Tunnels &amp; Previews</div>
+            <div class="sheet-sub">Auto-detected listening ports</div>
+          </div>
+          <button class="icon-btn" id="closeTunnels">Done</button>
+        </div>
+        <div class="sheet-body" id="tunnelsBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub">Works over jump hosts &amp; proxies</span>
+          <button class="primary-btn" id="addCustomPort">+ Forward Port</button>
+        </div>
+      </div>
+
+      <!-- Overview Sheet -->
+      <div class="sheet" id="overviewSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">Herd Overview</div>
+            <div class="sheet-sub" id="overviewSub">3 PCs · 7 open</div>
+          </div>
+          <button class="icon-btn" id="closeOverview">Done</button>
+        </div>
+        <div class="sheet-body" id="overviewBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub" id="activeCountLabel">4 pinned to Bubbles</span>
+          <button class="primary-btn" id="goFocused">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Notes -->
+  <div class="notes">
+    <h2>v3 · Native Android Bubbles (Google Messages / Codex Style)</h2>
+    <p>Zero <code>✕</code> buttons! Drag the bubble (or any individual expanded bubble head) down to the magnetic <strong>bottom dismiss target</strong> — exact Android 11+ SystemUI behavior.</p>
+    <div class="try-box">
+      <strong>Try it right now:</strong><br/>
+      1. <strong>Tap</strong> the floating bubble over Chrome to expand the stacked agent heads.<br/>
+      2. <strong>Drag any head down to the bottom ⊗</strong> to dismiss just that agent from the bubble stack.<br/>
+      3. <strong>Tap the active bubble head again</strong> to collapse back to the edge.<br/>
+      4. <strong>Drag the collapsed bubble down to the bottom ⊗</strong> to dismiss the whole bubble stack.<br/>
+      5. Tap <strong>🔔 Ping</strong> to see an Android Bubble flyout notification!
+    </div>
+    <div class="box">
+      <h3>Real Android Implementation Blueprint</h3>
+      <ul>
+        <li>Google official reference: <code>android/user-interface-samples/tree/main/People</code></li>
+        <li><code>Notification.BubbleMetadata</code> + <code>MessagingStyle</code> + long-lived <code>ShortcutInfo</code> per pinned session.</li>
+        <li><code>BubbleActivity</code> with <code>allowEmbedded="true"</code>, <code>resizeableActivity="true"</code>, <code>documentLaunchMode="always"</code>.</li>
+        <li>Shared in-process Rust core (Foreground Service) so main app &amp; Bubbles share live SSH/Herdr/tunnels with zero reconnect lag.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const hosts = [
+  { id: 'workstation', name: 'workstation', proxy: 'direct · tailscale' },
+  { id: 'gpu-box', name: 'gpu-box', proxy: 'via jump: bastion-eu' },
+  { id: 'nas-prod', name: 'nas-prod', proxy: 'via SOCKS5 :1080' }
+];
+
+let tunnels = [
+  { id: 't1', host: 'workstation', remotePort: 3000, localPort: 3000, proc: 'vite (web-app)', active: true },
+  { id: 't2', host: 'workstation', remotePort: 8765, localPort: 8765, proc: 'python3 (mockups)', active: true },
+  { id: 't3', host: 'gpu-box', remotePort: 6006, localPort: 6006, proc: 'tensorboard', active: false },
+];
+
+let sessions = [
+  {
+    id: 's2', host: 'gpu-box', title: 'train-eval', harness: 'claude', dir: '~/ml/eval',
+    status: 'blocked', pinned: true,
+    output: `<span class="t-purple">claude</span> <span class="t-dim">~/ml/eval · via bastion-eu</span>\n\n<span class="t-cyan">● Edit</span> bench/metrics.py (+18 -4)\n<div class="t-box"><span class="t-amber">⚠ Waiting for approval:</span>\n  Run: <b>pytest tests/test_metrics.py -q</b>\n  <span class="t-green">[y] Allow once</span>   [a] Always   [n] Deny</div>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's1', host: 'workstation', title: 'refactor-auth', harness: 'pi', dir: '~/git/api',
+    status: 'working', pinned: true,
+    output: `<span class="t-cyan">π pi</span> <span class="t-dim">~/git/api (feat/oauth)</span>\n\n<span class="t-blue">▸ read</span> src/auth/refresh.rs\n<span class="t-blue">▸ edit</span> src/auth/refresh.rs (+12 -3)\n<span class="t-blue">▸ bash</span> cargo test auth::refresh\n  <span class="t-green">test auth::refresh::single_flight ... ok</span>\n<span class="t-cyan">⠋</span> Verifying edge cases...<span class="cursor"></span>`
+  },
+  {
+    id: 's3', host: 'workstation', title: 'makepad-grid', harness: 'codex', dir: '~/git/whip-makepad',
+    status: 'done', pinned: true,
+    output: `<span class="t-green">codex</span> <span class="t-dim">~/git/whip-makepad</span>\n\n<span class="t-green">✓ Completed in 41s</span>\nBatched cell backgrounds &amp; glyph runs.\n\n<span class="t-dim">codex&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's4', host: 'nas-prod', title: 'docker-logs', harness: 'shell', dir: '/srv/stack',
+    status: 'idle', pinned: true,
+    output: `<span class="t-dim">johtok@nas-prod:/srv/stack$</span> docker compose ps\ncaddy         Up 14 days\n<span class="t-dim">johtok@nas-prod:/srv/stack$</span> <span class="cursor"></span>`
+  },
+  { id: 's5', host: 'workstation', title: 'docs-site', harness: 'agy', dir: '~/git/docs', status: 'idle', pinned: false, output: `<span class="t-blue">agy</span> Ready.<span class="cursor"></span>` },
+  { id: 's6', host: 'gpu-box', title: 'dataset-clean', harness: 'opencode', dir: '~/data/v4', status: 'working', pinned: false, output: `<span class="t-cyan">opencode</span> Deduplicating (74%)...<span class="cursor"></span>` },
+  { id: 's7', host: 'workstation', title: 'htop', harness: 'shell', dir: '~', status: 'idle', pinned: false, output: `<span class="t-dim">uptime</span> 9 days<span class="cursor"></span>` }
+];
+
+let mode = 'os'; // 'os' | 'terminal' | 'browser'
+let activeId = 's2';
+let osExpanded = false;
+let bubbleDismissed = false;
+let bubbleSide = 'right';
+
+const pinnedSessions = () => sessions.filter(s => s.pinned);
+const getSession = (id) => sessions.find(s => s.id === id) || pinnedSessions()[0] || sessions[0];
+
+function setModeHighlight(btnId) {
+  ['mAndroidBubble','mTerminal','mBrowser','mTunnels','mOverview'].forEach(id => {
+    document.getElementById(id).classList.remove('active');
+  });
+  if (btnId) document.getElementById(btnId).classList.add('active');
+}
+
+function showToast(msg) {
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('restoreToast').classList.add('show');
+}
+function hideToast() {
+  document.getElementById('restoreToast').classList.remove('show');
+}
+
+function renderAll() {
+  const pinned = pinnedSessions();
+  const cur = getSession(activeId);
+  activeId = cur.id;
+
+  // Views
+  document.getElementById('androidSim').classList.toggle('open', mode === 'os');
+  document.getElementById('paneTerminal').classList.toggle('active', mode === 'terminal');
+  document.getElementById('paneBrowser').classList.toggle('active', mode === 'browser');
+
+  // Main terminal header & content
+  document.getElementById('hdrDot').className = 'dot ' + cur.status;
+  document.getElementById('hdrHost').textContent = cur.host;
+  document.getElementById('hdrTitle').textContent = cur.title;
+  document.getElementById('hdrHarness').textContent = cur.harness;
+  document.getElementById('terminalOut').innerHTML = cur.output;
+
+  // Floating bubble visibility & badges
+  const bubble = document.getElementById('floatBubble');
+  const shouldHideBubble = bubbleDismissed || (mode === 'os' && osExpanded) || pinned.length === 0;
+  bubble.classList.toggle('hidden', shouldHideBubble);
+
+  const blockedCount = pinned.filter(s => s.status === 'blocked').length;
+  const topSession = pinned.find(s => s.status === 'blocked') || cur;
+  document.getElementById('bubbleCode').textContent = topSession.harness.slice(0, 3);
+  document.getElementById('bubbleCount').textContent = `${pinned.length} open`;
+  const alertEl = document.getElementById('bubbleAlert');
+  alertEl.style.display = blockedCount > 0 ? 'flex' : 'none';
+  alertEl.textContent = blockedCount;
+  bubble.classList.toggle('has-blocked', blockedCount > 0);
+
+  // In-app fan-out
+  const fan = document.getElementById('bubbleFan');
+  fan.innerHTML = `<div class="fan-section">Active Set (${pinned.length})</div>`;
+  pinned.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'fan-item' + (s.id === activeId ? ' active' : '');
+    item.innerHTML = `
+      <div class="fan-left">
+        <span class="dot ${s.status}"></span>
+        <div style="min-width:0;">
+          <div class="fan-title">${s.title}</div>
+          <div class="fan-meta">${s.host} · ${s.harness}</div>
+        </div>
+      </div>
+      <span class="fan-meta" style="${s.status==='blocked'?'color:#fcd34d;font-weight:700;':''}">${s.status}</span>
+    `;
+    item.onclick = () => { activeId = s.id; mode = 'terminal'; closeFan(); setModeHighlight('mTerminal'); renderAll(); };
+    fan.appendChild(item);
+  });
+  const acts = document.createElement('div');
+  acts.className = 'fan-actions';
+  acts.innerHTML = `<button class="fan-act" id="fTun">🌐 Tunnels</button><button class="fan-act" id="fAll">⊞ Overview</button>`;
+  acts.querySelector('#fTun').onclick = () => { closeFan(); openTunnels(); };
+  acts.querySelector('#fAll').onclick = () => { closeFan(); openOverview(); };
+  fan.appendChild(acts);
+
+  // Android OS Expanded Stack
+  document.getElementById('osExpanded').classList.toggle('open', mode === 'os' && osExpanded && pinned.length > 0);
+  renderOsStack();
+}
+
+function renderOsStack() {
+  const pinned = pinnedSessions();
+  if (!pinned.length) return;
+  const cur = getSession(activeId);
+  const row = document.getElementById('osBubbleRow');
+  row.innerHTML = '';
+
+  pinned.forEach(s => {
+    const h = document.createElement('div');
+    h.className = 'os-head' + (s.id === activeId ? ' active' : '') + (s.status === 'blocked' ? ' blocked' : '');
+    const dotColor = s.status === 'blocked' ? 'var(--blocked)' : s.status === 'working' ? 'var(--working)' : s.status === 'done' ? 'var(--done)' : 'var(--idle)';
+    h.innerHTML = `<span>${s.harness.slice(0,3)}</span><span class="h-dot" style="background:${dotColor};"></span>`;
+    attachHeadDrag(h, s);
+    row.appendChild(h);
+  });
+
+  document.getElementById('osDot').className = 'dot ' + cur.status;
+  document.getElementById('osHost').textContent = cur.host;
+  document.getElementById('osTitle').textContent = cur.title;
+  document.getElementById('osHarness').textContent = cur.harness;
+  document.getElementById('osTerm').innerHTML = cur.output;
+}
+
+// Drag individual bubble head downward to bottom ⊗ to dismiss that single agent, or tap active head to minimize!
+function attachHeadDrag(el, session) {
+  let st = null;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    st = { id: e.pointerId, startX: e.clientX, startY: e.clientY, offsetX: e.clientX - r.left, offsetY: e.clientY - r.top, dragging: false, clone: null };
+  });
+  const onMove = (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    if (!st.dragging && Math.hypot(dx, dy) > 18) {
+      st.dragging = true;
+      const clone = el.cloneNode(true);
+      clone.classList.add('dragging-head');
+      document.body.appendChild(clone);
+      el.style.opacity = '0.25';
+      st.clone = clone;
+      showDismissZone('Drag head here to close bubble');
+    }
+    if (!st.dragging) return;
+    st.clone.style.left = (e.clientX - st.offsetX) + 'px';
+    st.clone.style.top = (e.clientY - st.offsetY) + 'px';
+    const armed = isOverDismissZone(e.clientX, e.clientY);
+    setDismissArmed(armed);
+  };
+  const onUp = (e) => {
+    if (!st || e.pointerId !== st.id) return;
+    const wasDrag = st.dragging;
+    const armed = wasDrag && isOverDismissZone(e.clientX, e.clientY);
+    if (st.clone) st.clone.remove();
+    el.style.opacity = '';
+    hideDismissZone();
+    st = null;
+    if (wasDrag) {
+      if (armed) {
+        session.pinned = false;
+        showToast(`Dismissed ${session.harness} (${session.title})`);
+        if (!pinnedSessions().length) osExpanded = false;
+        renderAll();
+      }
+    } else {
+      // Tap active head → collapse to floating edge bubble! Tap other head → switch!
+      if (session.id === activeId) {
+        osExpanded = false;
+        renderAll();
+      } else {
+        activeId = session.id;
+        renderAll();
+      }
+    }
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
+// Dismiss Zone helpers
+const dismissZone = document.getElementById('dismissZone');
+function showDismissZone(text) {
+  document.getElementById('dismissLabel').textContent = text || 'Drag here to dismiss';
+  dismissZone.classList.add('show');
+}
+function hideDismissZone() {
+  dismissZone.classList.remove('show', 'armed');
+}
+function setDismissArmed(armed) {
+  dismissZone.classList.toggle('armed', armed);
+}
+function isOverDismissZone(clientX, clientY) {
+  const sr = document.getElementById('screen').getBoundingClientRect();
+  const relY = clientY - sr.top;
+  const relX = clientX - sr.left;
+  return relY > sr.height - 135 && Math.abs(relX - sr.width / 2) < 110;
+}
+
+// Tap outside OS sheet to minimize
+document.getElementById('osExpanded').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('osExpanded')) {
+    osExpanded = false;
+    renderAll();
+  }
+});
+
+// Unified Draggable Floating Bubble (Drag to edge to dock, Drag to bottom ⊗ to dismiss, Tap to open!)
+const bubbleEl = document.getElementById('floatBubble');
+let dragState = null;
+const DRAG_THRESHOLD_PX = 20;
+
+bubbleEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const screen = document.getElementById('screen').getBoundingClientRect();
+  const br = bubbleEl.getBoundingClientRect();
+  dragState = {
+    id: e.pointerId, startX: e.clientX, startY: e.clientY,
+    origLeft: br.left - screen.left, origTop: br.top - screen.top, moved: false
+  };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragState || e.pointerId !== dragState.id) return;
+  const dx = e.clientX - dragState.startX;
+  const dy = e.clientY - dragState.startY;
+  if (!dragState.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+    dragState.moved = true;
+    bubbleEl.classList.add('dragging');
+    closeFan();
+    hideFlyout();
+    showDismissZone('Drag here to dismiss bubble');
+  }
+  if (!dragState.moved) return;
+  const screen = document.getElementById('screen').getBoundingClientRect();
+  const x = Math.max(4, Math.min(screen.width - 60, dragState.origLeft + dx));
+  const y = Math.max(36, Math.min(screen.height - 68, dragState.origTop + dy));
+  bubbleEl.style.left = x + 'px';
+  bubbleEl.style.right = 'auto';
+  bubbleEl.style.top = y + 'px';
+
+  const armed = isOverDismissZone(e.clientX, e.clientY);
+  setDismissArmed(armed);
+  bubbleEl.classList.toggle('dismissing', armed);
+});
+function finishBubble(e, cancelled) {
+  if (!dragState || e.pointerId !== dragState.id) return;
+  const wasMoved = dragState.moved;
+  const armed = wasMoved && !cancelled && isOverDismissZone(e.clientX, e.clientY);
+  bubbleEl.classList.remove('dragging', 'dismissing');
+  hideDismissZone();
+  dragState = null;
+  if (cancelled) return;
+
+  if (armed) {
+    bubbleDismissed = true;
+    showToast('Bubble dismissed');
+    renderAll();
+    return;
+  }
+
+  if (wasMoved) {
+    const screen = document.getElementById('screen').getBoundingClientRect();
+    const br = bubbleEl.getBoundingClientRect();
+    const mid = (br.left - screen.left) + 28;
+    const clampedTop = Math.max(42, Math.min(screen.height - 115, br.top - screen.top));
+    bubbleEl.style.top = clampedTop + 'px';
+    if (mid < screen.width / 2) {
+      bubbleSide = 'left';
+      bubbleEl.style.left = '8px';
+      bubbleEl.style.right = 'auto';
+    } else {
+      bubbleSide = 'right';
+      bubbleEl.style.left = (screen.width - 64) + 'px';
+      bubbleEl.style.right = 'auto';
+    }
+  } else {
+    hideFlyout();
+    if (mode === 'os') {
+      osExpanded = true;
+      renderAll();
+    } else {
+      const fan = document.getElementById('bubbleFan');
+      if (fan.classList.contains('open')) closeFan(); else openFan();
+    }
+  }
+}
+window.addEventListener('pointerup', (e) => finishBubble(e, false));
+window.addEventListener('pointercancel', (e) => finishBubble(e, true));
+
+// Fan positioning
+function openFan() {
+  const screen = document.getElementById('screen').getBoundingClientRect();
+  const br = bubbleEl.getBoundingClientRect();
+  const fan = document.getElementById('bubbleFan');
+  const top = Math.max(42, Math.min(screen.height - 340, (br.top - screen.top) - 100));
+  fan.style.top = top + 'px';
+  if (bubbleSide === 'right') { fan.style.right = '74px'; fan.style.left = 'auto'; }
+  else { fan.style.left = '74px'; fan.style.right = 'auto'; }
+  fan.classList.add('open');
+  document.getElementById('bubbleScrim').classList.add('open');
+}
+function closeFan() {
+  document.getElementById('bubbleFan').classList.remove('open');
+  document.getElementById('bubbleScrim').classList.remove('open');
+}
+document.getElementById('bubbleScrim').onclick = closeFan;
+
+// Flyout ping simulation
+let flyoutTimer = null;
+function showFlyout() {
+  bubbleDismissed = false;
+  hideToast();
+  if (mode !== 'os') { mode = 'os'; setModeHighlight('mAndroidBubble'); }
+  osExpanded = false;
+  renderAll();
+  const br = bubbleEl.getBoundingClientRect();
+  const sr = document.getElementById('screen').getBoundingClientRect();
+  const fly = document.getElementById('bubbleFlyout');
+  fly.style.top = Math.max(46, br.top - sr.top - 4) + 'px';
+  if (bubbleSide === 'right') { fly.style.right = '74px'; fly.style.left = 'auto'; }
+  else { fly.style.left = '74px'; fly.style.right = 'auto'; }
+  fly.classList.add('show');
+  clearTimeout(flyoutTimer);
+  flyoutTimer = setTimeout(hideFlyout, 4500);
+}
+function hideFlyout() {
+  document.getElementById('bubbleFlyout').classList.remove('show');
+}
+document.getElementById('simPingBtn').onclick = showFlyout;
+document.getElementById('bubbleFlyout').onclick = () => { hideFlyout(); osExpanded = true; renderAll(); };
+
+// Restore dismissed bubbles
+document.getElementById('restoreBubbleBtn').onclick = () => {
+  bubbleDismissed = false;
+  if (!pinnedSessions().length) sessions.slice(0, 4).forEach(s => s.pinned = true);
+  hideToast();
+  renderAll();
+};
+
+// Tunnels & Overview sheets
+function renderTunnels() {
+  const body = document.getElementById('tunnelsBody');
+  body.innerHTML = '';
+  hosts.forEach(h => {
+    const ht = tunnels.filter(t => t.host === h.id);
+    if (!ht.length) return;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-head"><div class="host-name"><span class="dot done"></span><span>${h.name}</span><span class="proxy-tag">${h.proxy}</span></div></div>`;
+    ht.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main"><span class="dot ${t.active?'done':'idle'}"></span><div><div class="row-title">:${t.remotePort} · ${t.proc}</div><div class="row-sub">${t.active?`127.0.0.1:${t.localPort}`:'Tap Forward'}</div></div></div>
+        <div style="display:flex;gap:5px;">
+          ${t.active?`<button class="pill-btn on open-b">Preview</button>`:''}
+          <button class="pill-btn ${t.active?'live':''} tog-b">${t.active?'On':'Forward'}</button>
+        </div>`;
+      row.querySelector('.tog-b').onclick = () => { t.active = !t.active; renderTunnels(); renderAll(); };
+      const ob = row.querySelector('.open-b');
+      if (ob) ob.onclick = () => { mode = 'browser'; closeTunnels(); setModeHighlight('mBrowser'); renderAll(); };
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+  });
+}
+function openTunnels() { renderTunnels(); document.getElementById('tunnelsSheet').classList.add('open'); setModeHighlight('mTunnels'); }
+function closeTunnels() { document.getElementById('tunnelsSheet').classList.remove('open'); }
+
+function renderOverview() {
+  const body = document.getElementById('overviewBody');
+  body.innerHTML = '';
+  hosts.forEach(h => {
+    const hs = sessions.filter(s => s.host === h.id);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-head"><div class="host-name"><span class="dot done"></span><span>${h.name}</span><span class="proxy-tag">${h.proxy}</span></div></div>`;
+    hs.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main"><span class="dot ${s.status}"></span><div><div class="row-title">${s.title} <span class="badge">${s.harness}</span></div><div class="row-sub">${s.dir} · ${s.status}</div></div></div>
+        <button class="pill-btn ${s.pinned?'on':''}">${s.pinned?'● Bubble':'+ Bubble'}</button>`;
+      row.querySelector('.row-main').onclick = () => { s.pinned = true; activeId = s.id; mode = 'terminal'; closeOverview(); setModeHighlight('mTerminal'); renderAll(); };
+      row.querySelector('.pill-btn').onclick = () => { s.pinned = !s.pinned; renderOverview(); renderAll(); };
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+  });
+}
+function openOverview() { renderOverview(); document.getElementById('overviewSheet').classList.add('open'); setModeHighlight('mOverview'); }
+function closeOverview() { document.getElementById('overviewSheet').classList.remove('open'); }
+
+// Top buttons
+document.getElementById('mAndroidBubble').onclick = () => { closeTunnels(); closeOverview(); mode = 'os'; osExpanded = false; bubbleDismissed = false; hideToast(); setModeHighlight('mAndroidBubble'); renderAll(); };
+document.getElementById('mTerminal').onclick = () => { closeTunnels(); closeOverview(); mode = 'terminal'; bubbleDismissed = false; hideToast(); setModeHighlight('mTerminal'); renderAll(); };
+document.getElementById('mBrowser').onclick = () => { closeTunnels(); closeOverview(); mode = 'browser'; bubbleDismissed = false; hideToast(); setModeHighlight('mBrowser'); renderAll(); };
+document.getElementById('mTunnels').onclick = () => { closeOverview(); openTunnels(); };
+document.getElementById('mOverview').onclick = () => { closeTunnels(); openOverview(); };
+document.getElementById('btnQuickTunnels').onclick = openTunnels;
+document.getElementById('btnQuickOverview').onclick = openOverview;
+document.getElementById('closeTunnels').onclick = () => { closeTunnels(); setModeHighlight(mode==='os'?'mAndroidBubble':mode==='browser'?'mBrowser':'mTerminal'); };
+document.getElementById('closeOverview').onclick = () => { closeOverview(); setModeHighlight(mode==='os'?'mAndroidBubble':mode==='browser'?'mBrowser':'mTerminal'); };
+document.getElementById('goFocused').onclick = () => { closeOverview(); setModeHighlight(mode==='os'?'mAndroidBubble':mode==='browser'?'mBrowser':'mTerminal'); };
+document.getElementById('brBackTerm').onclick = () => { mode = 'terminal'; setModeHighlight('mTerminal'); renderAll(); };
+document.getElementById('brExternal').onclick = () => { mode = 'os'; osExpanded = false; setModeHighlight('mAndroidBubble'); renderAll(); };
+document.getElementById('osOpenApp').onclick = () => { mode = 'terminal'; osExpanded = false; setModeHighlight('mTerminal'); renderAll(); };
+document.getElementById('osManageBtn').onclick = () => { osExpanded = false; openOverview(); };
+
+document.getElementById('osSendY').onclick = () => {
+  const s = getSession(activeId);
+  s.status = 'working';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">y</span>\n<span class="t-cyan">⠋</span> Running pytest...<span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('osSendN').onclick = () => {
+  const s = getSession(activeId);
+  s.status = 'idle';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-amber">n (denied)</span>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('osQuickPrompt').onclick = () => {
+  const s = getSession(activeId);
+  s.status = 'working';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">&gt; tighten spacing on card</span>\n<span class="t-cyan">⠋</span> Editing...<span class="cursor"></span>`;
+  renderAll();
+};
+
+document.getElementById('toggleComposer').onclick = () => document.getElementById('composerDrawer').classList.toggle('open');
+document.getElementById('closeComposer').onclick = () => document.getElementById('composerDrawer').classList.remove('open');
+document.getElementById('composerSend').onclick = () => {
+  const inp = document.getElementById('composerInput');
+  const v = inp.value.trim();
+  if (!v) return;
+  const cur = getSession(activeId);
+  cur.output = cur.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">&gt; ${v.replace(/</g,'&lt;')}</span>\n<span class="t-cyan">⠋</span> Running...<span class="cursor"></span>`;
+  cur.status = 'working';
+  inp.value = '';
+  renderAll();
+};
+document.getElementById('addCustomPort').onclick = () => {
+  const p = 4000 + tunnels.length;
+  tunnels.unshift({ id: 't'+Date.now(), host: 'workstation', remotePort: p, localPort: p, proc: 'custom', active: true });
+  renderTunnels(); renderAll();
+};
+['ctrlKey','altKey'].forEach(id => document.getElementById(id).onclick = (e) => e.target.classList.toggle('sticky'));
+
+renderAll();
+</script>
+</body>
+</html>

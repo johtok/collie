@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Whip Native — UI Concept Playground (v0.1)</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --surface: #12161c;
+    --surface-2: #181e27;
+    --surface-3: #222a36;
+    --border: rgba(255,255,255,0.08);
+    --border-hi: rgba(255,255,255,0.16);
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --dim: #5c6672;
+    --accent: #58a6ff;
+    --working: #38bdf8;
+    --blocked: #f59e0b;
+    --done: #34d399;
+    --idle: #64748b;
+    --danger: #f87171;
+    --mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; background: #07090c; color: var(--text);
+    font-family: var(--sans); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* Top playground bar */
+  .controls {
+    width: 100%; max-width: 1080px; padding: 14px 20px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); }
+  .brand span { color: var(--muted); font-weight: 400; margin-left: 8px; font-size: 12px; }
+  .concept-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ctab {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .ctab:hover { color: var(--text); border-color: var(--border-hi); }
+  .ctab.active {
+    background: rgba(88,166,255,0.14); border-color: rgba(88,166,255,0.5); color: #93c5fd;
+  }
+  .mode-btns { display: flex; gap: 6px; }
+  .mbtn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+  }
+  .mbtn.on { background: rgba(245,158,11,0.18); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+
+  /* Main layout */
+  .stage {
+    width: 100%; max-width: 1080px; padding: 20px;
+    display: grid; grid-template-columns: 404px 1fr; gap: 28px; align-items: start;
+  }
+  @media (max-width: 880px) {
+    .stage { grid-template-columns: 1fr; justify-items: center; }
+  }
+  /* Full-bleed real mobile experience on phones */
+  @media (max-width: 520px) {
+    html, body { height: 100dvh; overflow: hidden; background: var(--bg); }
+    .controls {
+      padding: 6px 8px; gap: 6px; width: 100%; flex-wrap: nowrap; overflow-x: auto;
+      background: #090b0e; flex-shrink: 0;
+    }
+    .brand { display: none; }
+    .concept-tabs, .mode-btns { flex-wrap: nowrap; flex-shrink: 0; }
+    .ctab, .mbtn { padding: 5px 9px; font-size: 11.5px; white-space: nowrap; }
+    .stage {
+      flex: 1; width: 100%; padding: 0; display: flex; flex-direction: column;
+      min-height: 0; overflow: hidden;
+    }
+    .phone {
+      width: 100% !important; height: 100% !important; flex: 1;
+      border-radius: 0 !important; border: none !important; box-shadow: none !important;
+    }
+    .status-bar { display: none !important; }
+    .notes { display: none !important; }
+  }
+
+  /* Phone frame (Galaxy S26 aspect) */
+  .phone {
+    width: 392px; height: 816px; border-radius: 40px;
+    background: var(--bg);
+    border: 6px solid #1e242e;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+    position: relative; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 30px; padding: 0 22px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); background: #090b0e; z-index: 20;
+  }
+  .camera-dot {
+    width: 11px; height: 11px; border-radius: 50%; background: #000;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  /* Screen container */
+  .screen {
+    flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Concept C top pill bar */
+  .top-strip {
+    display: none; align-items: center; gap: 5px; padding: 6px 10px;
+    background: #0d1117; border-bottom: 1px solid var(--border); overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .top-strip.visible { display: flex; }
+  .top-pill {
+    display: flex; align-items: center; gap: 5px; padding: 4px 9px;
+    border-radius: 999px; font-size: 11.5px; font-family: var(--mono);
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer; white-space: nowrap; transition: 0.12s;
+  }
+  .top-pill.active {
+    background: var(--surface-3); border-color: rgba(88,166,255,0.5); color: var(--text);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot.working { background: var(--working); box-shadow: 0 0 7px var(--working); }
+  .dot.blocked { background: var(--blocked); box-shadow: 0 0 8px var(--blocked); animation: pulse 1.4s infinite; }
+  .dot.done { background: var(--done); }
+  .dot.idle { background: var(--idle); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+
+  /* Subtle terminal header (minimal 26px) */
+  .term-mini-bar {
+    height: 30px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+    background: #0d1117; border-bottom: 1px solid var(--border); font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .term-mini-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .term-host { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .term-title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge-harness {
+    font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 5px;
+    background: rgba(88,166,255,0.12); color: #93c5fd; border: 1px solid rgba(88,166,255,0.22);
+  }
+  .mini-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+  /* Terminal canvas */
+  .terminal {
+    flex: 1; background: #090c10; padding: 10px 12px; font-family: var(--mono);
+    font-size: 11.5px; line-height: 1.48; overflow-y: auto; position: relative;
+    color: #d0d7de; white-space: pre-wrap; word-break: break-word;
+  }
+  .t-dim { color: #6e7681; }
+  .t-blue { color: #58a6ff; }
+  .t-green { color: #3fb950; }
+  .t-amber { color: #f59e0b; }
+  .t-purple { color: #bc8cff; }
+  .t-cyan { color: #39c5cf; }
+  .t-red { color: #f85149; }
+  .t-box {
+    display: block; margin: 6px 0; padding: 6px 8px;
+    border-left: 2px solid var(--blocked); background: rgba(245,158,11,0.08);
+    border-radius: 0 6px 6px 0;
+  }
+  .cursor {
+    display: inline-block; width: 7px; height: 13px; background: #58a6ff;
+    vertical-align: middle; animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Concept A & D: Vertical Edge Scrubber */
+  .edge-scrubber {
+    position: absolute; right: 0; top: 44px; bottom: 96px; width: 34px;
+    display: none; flex-direction: column; align-items: flex-end; justify-content: center;
+    padding-right: 4px; z-index: 15; touch-action: none; cursor: ns-resize;
+  }
+  .edge-scrubber.visible { display: flex; }
+  .edge-scrubber.inset {
+    right: 6px; width: 28px; padding-right: 0;
+  }
+  .scrubber-track {
+    width: 12px; height: 100%; border-radius: 999px;
+    background: rgba(24, 30, 39, 0.72); border: 1px solid rgba(255,255,255,0.1);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; padding: 3px 2px; gap: 3px;
+    position: relative; transition: width 0.12s ease, background 0.12s ease;
+  }
+  .edge-scrubber.scrubbing .scrubber-track {
+    width: 18px; background: rgba(24, 30, 39, 0.94); border-color: rgba(88,166,255,0.45);
+  }
+  .scrubber-seg {
+    flex: 1; border-radius: 999px; position: relative;
+    background: rgba(255,255,255,0.07);
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.12s ease;
+  }
+  .scrubber-seg.active { background: rgba(88,166,255,0.42); }
+  .scrubber-seg .seg-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+  }
+  .scrubber-seg .seg-dot.working { background: var(--working); }
+  .scrubber-seg .seg-dot.blocked { background: var(--blocked); box-shadow: 0 0 6px var(--blocked); }
+  .scrubber-seg .seg-dot.done { background: var(--done); }
+  .scrubber-seg .seg-dot.idle { background: var(--idle); }
+
+  /* Floating HUD callout beside thumb when scrubbing */
+  .scrub-hud {
+    position: absolute; right: 44px; min-width: 196px;
+    background: rgba(18, 22, 28, 0.96); border: 1px solid var(--border-hi);
+    border-radius: 12px; padding: 9px 11px; pointer-events: none;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    opacity: 0; transform: translateX(8px) scale(0.96); transition: opacity 0.1s, transform 0.1s;
+    z-index: 25;
+  }
+  .scrub-hud.show { opacity: 1; transform: translateX(0) scale(1); }
+  .scrub-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .scrub-hud-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .scrub-hud-pct { font-family: var(--mono); font-size: 10px; color: var(--accent); }
+  .scrub-hud-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .scrub-hud-status { font-size: 10.5px; margin-top: 5px; display: flex; align-items: center; gap: 5px; }
+
+  /* Concept B: Floating Draggable Bubble + Fan-Out */
+  .bubble-layer {
+    position: absolute; inset: 0; pointer-events: none; z-index: 18; display: none;
+  }
+  .bubble-layer.visible { display: block; }
+  .float-bubble {
+    position: absolute; right: 12px; top: 320px; pointer-events: auto;
+    width: 48px; height: 48px; border-radius: 50%;
+    background: linear-gradient(145deg, #1f2937, #111827);
+    border: 1.5px solid rgba(88,166,255,0.55);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    cursor: grab; transition: transform 0.12s;
+  }
+  .float-bubble:active { cursor: grabbing; transform: scale(0.95); }
+  .float-bubble .b-code { font-family: var(--mono); font-size: 11px; font-weight: 700; color: #e6edf3; }
+  .float-bubble .b-count { font-size: 9px; color: var(--muted); margin-top: -1px; }
+  .float-bubble .b-alert {
+    position: absolute; top: -2px; right: -2px; width: 15px; height: 15px;
+    border-radius: 50%; background: var(--blocked); color: #0b0d10;
+    font-size: 9.5px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #090c10;
+  }
+  .bubble-fan {
+    position: absolute; right: 68px; top: 230px; pointer-events: auto;
+    display: none; flex-direction: column; gap: 6px; min-width: 215px;
+    background: rgba(16, 20, 27, 0.96); border: 1px solid var(--border-hi);
+    border-radius: 14px; padding: 8px; box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+  }
+  .bubble-fan.open { display: flex; }
+  .fan-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 9px; cursor: pointer; font-size: 12px;
+    background: transparent; border: 1px solid transparent; color: var(--text);
+  }
+  .fan-item:hover { background: var(--surface-2); }
+  .fan-item.active { background: rgba(88,166,255,0.14); border-color: rgba(88,166,255,0.35); }
+  .fan-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .fan-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  /* Optional Prompt Composer Drawer (Concept D & toggleable) */
+  .composer-drawer {
+    background: #10151c; border-top: 1px solid var(--border-hi);
+    padding: 8px 10px; display: none; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .composer-drawer.open { display: flex; }
+  .composer-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .composer-row { display: flex; gap: 6px; align-items: flex-end; }
+  .composer-input {
+    flex: 1; background: #090c10; border: 1px solid var(--border-hi); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 12.5px; padding: 7px 9px;
+    resize: none; height: 52px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .composer-send {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; height: 34px;
+  }
+
+  /* Slim Termux-inspired Extra Keys Bar */
+  .keys-bar {
+    background: #11151b; border-top: 1px solid var(--border);
+    padding: 6px 8px; display: flex; gap: 5px; align-items: center; overflow-x: auto;
+    flex-shrink: 0;
+  }
+  .key-btn {
+    background: #1a202a; border: 1px solid rgba(255,255,255,0.08); color: var(--text);
+    font-family: var(--mono); font-size: 11px; padding: 6px 8px; border-radius: 7px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .key-btn:active, .key-btn.sticky { background: rgba(88,166,255,0.25); border-color: var(--accent); color: #93c5fd; }
+  .key-btn.draft-btn { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+
+  /* Overview overlay */
+  .sheet {
+    position: absolute; inset: 0; background: #0b0e13; z-index: 30;
+    display: none; flex-direction: column;
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #0f131a;
+  }
+  .sheet-title { font-size: 14px; font-weight: 700; }
+  .sheet-sub { font-size: 11px; color: var(--muted); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+  .host-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .host-head {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border);
+  }
+  .host-name { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  .proxy-tag {
+    font-family: var(--mono); font-size: 9.5px; color: var(--muted);
+    background: var(--surface-3); padding: 2px 6px; border-radius: 4px;
+  }
+  .add-sess-btn {
+    background: rgba(88,166,255,0.14); border: 1px solid rgba(88,166,255,0.35);
+    color: #93c5fd; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px; cursor: pointer;
+  }
+  .sess-row {
+    padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px;
+  }
+  .sess-row:last-child { border-bottom: none; }
+  .sess-left { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; flex: 1; }
+  .sess-info { min-width: 0; }
+  .sess-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess-path { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .pin-btn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 10.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer; flex-shrink: 0;
+  }
+  .pin-btn.pinned {
+    background: rgba(88,166,255,0.18); border-color: rgba(88,166,255,0.5); color: #93c5fd; font-weight: 600;
+  }
+
+  .sheet-foot {
+    padding: 10px 12px; border-top: 1px solid var(--border); background: #0f131a;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .primary-btn {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12.5px;
+    padding: 8px 14px; border-radius: 9px; cursor: pointer;
+  }
+
+  /* Add Session Dropdown Modal */
+  .modal-bg {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.68); z-index: 40;
+    display: none; align-items: flex-end; justify-content: center; padding: 10px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    width: 100%; background: #131820; border: 1px solid var(--border-hi);
+    border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .harness-list { display: flex; flex-direction: column; gap: 6px; }
+  .harness-opt {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 11px; border-radius: 10px; background: var(--surface-2);
+    border: 1px solid var(--border); cursor: pointer; font-size: 12.5px;
+  }
+  .harness-opt:hover:not(.missing) { border-color: rgba(88,166,255,0.5); background: var(--surface-3); }
+  .harness-opt.missing { opacity: 0.42; cursor: not-allowed; }
+  .h-badge { font-family: var(--mono); font-size: 10.5px; }
+  .h-ok { color: var(--done); }
+  .h-no { color: var(--muted); }
+
+  /* Android Home Screen Floating Bubble Simulation */
+  .android-sim {
+    position: absolute; inset: 0; z-index: 45; display: none; flex-direction: column;
+    background: radial-gradient(circle at 20% 20%, #1c2841, #0d1320 65%, #070a10);
+    padding: 20px 16px;
+  }
+  .android-sim.open { display: flex; }
+  .android-app-mock {
+    flex: 1; border-radius: 16px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07); padding: 16px; color: var(--muted); font-size: 12.5px;
+  }
+  .os-bubble {
+    position: absolute; right: 14px; top: 110px; width: 58px; height: 58px; border-radius: 50%;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 2px solid var(--blocked);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.65), 0 0 18px rgba(245,158,11,0.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; animation: pop 0.25s ease;
+  }
+  @keyframes pop { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .os-bubble-pop {
+    position: absolute; left: 14px; right: 14px; top: 182px; bottom: 30px;
+    background: #0b0f14; border: 1px solid var(--border-hi); border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.8); display: none; flex-direction: column; overflow: hidden;
+  }
+  .os-bubble-pop.open { display: flex; }
+
+  /* Right-hand design notes panel */
+  .notes {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .notes h2 { margin: 0; font-size: 16px; }
+  .notes p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b6c2cf; }
+  .pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .pros-cons { grid-template-columns: 1fr; } }
+  .box {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 12px;
+  }
+  .box h3 { margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .box ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.6; color: #cfd8e3; }
+  .try-box {
+    background: rgba(88,166,255,0.08); border: 1px solid rgba(88,166,255,0.25);
+    border-radius: 11px; padding: 12px; font-size: 12.5px; line-height: 1.55; color: #bfdbfe;
+  }
+  .gesture-hint {
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="brand">Whip Native v0.1 <span>Interactive UI Mockup Playground</span></div>
+  <div class="concept-tabs" id="conceptTabs">
+    <button class="ctab active" data-c="A">A · Edge Scrubber</button>
+    <button class="ctab" data-c="B">B · Floating Bubble</button>
+    <button class="ctab" data-c="C">C · Minimal Top Strip</button>
+    <button class="ctab" data-c="D">D · Hybrid + Prompt Drawer</button>
+  </div>
+  <div class="mode-btns">
+    <button class="mbtn" id="btnOverview">Overview (7 open)</button>
+    <button class="mbtn" id="btnOsBubble">Sim Android Bubble</button>
+  </div>
+</div>
+
+<div class="stage">
+  <!-- Phone frame -->
+  <div class="phone">
+    <div class="status-bar">
+      <span>16:15</span>
+      <div class="camera-dot"></div>
+      <span>5G · 92%</span>
+    </div>
+
+    <div class="screen">
+      <!-- Concept C Top Strip -->
+      <div class="top-strip" id="topStrip"></div>
+
+      <!-- Minimal Active Session Header -->
+      <div class="term-mini-bar">
+        <div class="term-mini-left">
+          <span class="dot" id="hdrDot"></span>
+          <span class="term-host" id="hdrHost">workstation</span>
+          <span class="term-title" id="hdrTitle">refactor-auth</span>
+          <span class="badge-harness" id="hdrHarness">pi</span>
+        </div>
+        <div class="mini-actions">
+          <button class="icon-btn" id="openOverviewMini" title="All PCs & Sessions">All (7)</button>
+        </div>
+      </div>
+
+      <!-- Terminal Content -->
+      <div class="terminal" id="terminalOut"></div>
+
+      <!-- Concept A / D Vertical Edge Scrubber -->
+      <div class="edge-scrubber visible" id="edgeScrubber" title="Drag up/down along edge to scrub Active Set">
+        <div class="scrubber-track" id="scrubberTrack"></div>
+      </div>
+      <div class="scrub-hud" id="scrubHud">
+        <div class="scrub-hud-top">
+          <span class="scrub-hud-name" id="hudName">refactor-auth</span>
+          <span class="scrub-hud-pct" id="hudPct">0–25%</span>
+        </div>
+        <div class="scrub-hud-sub" id="hudSub">workstation · pi · ~/git/api</div>
+        <div class="scrub-hud-status" id="hudStatus"></div>
+      </div>
+
+      <!-- Concept B Floating Bubble -->
+      <div class="bubble-layer" id="bubbleLayer">
+        <div class="float-bubble" id="floatBubble" title="Tap to fan out Active Set">
+          <span class="b-code" id="bubbleCode">pi</span>
+          <span class="b-count" id="bubbleCount">1/4</span>
+          <span class="b-alert" id="bubbleAlert">!</span>
+        </div>
+        <div class="bubble-fan" id="bubbleFan"></div>
+      </div>
+
+      <!-- Harness-Agnostic Prompt Composer Drawer -->
+      <div class="composer-drawer" id="composerDrawer">
+        <div class="composer-head">
+          <span>Prompt Draft · sends via bracketed paste + Enter</span>
+          <button class="icon-btn" id="closeComposer">Hide</button>
+        </div>
+        <div class="composer-row">
+          <textarea class="composer-input" id="composerInput" placeholder="Write or dictate a multi-line prompt for any harness..."></textarea>
+          <button class="composer-send" id="composerSend">Send</button>
+        </div>
+      </div>
+
+      <!-- Slim Extra Keys Bar -->
+      <div class="keys-bar">
+        <button class="key-btn" data-key="ESC">Esc</button>
+        <button class="key-btn" data-key="TAB">Tab</button>
+        <button class="key-btn" id="ctrlKey">Ctrl</button>
+        <button class="key-btn" id="altKey">Alt</button>
+        <button class="key-btn" data-key="SHIFTER">⇧⏎</button>
+        <button class="key-btn" data-key="UP">↑</button>
+        <button class="key-btn" data-key="DOWN">↓</button>
+        <button class="key-btn draft-btn" id="toggleComposer">✎ Draft</button>
+      </div>
+
+      <!-- Overview Sheet: All PCs + Active Set Curation -->
+      <div class="sheet" id="overviewSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">Herd Overview</div>
+            <div class="sheet-sub" id="overviewSub">3 PCs connected · 7 sessions open · 4 in Active Set</div>
+          </div>
+          <button class="icon-btn" id="closeOverview">Done</button>
+        </div>
+        <div class="sheet-body" id="overviewBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub" id="activeCountLabel">4 pinned in Focused View</span>
+          <button class="primary-btn" id="goFocused">Open Focused View →</button>
+        </div>
+      </div>
+
+      <!-- New Session Harness Picker Modal -->
+      <div class="modal-bg" id="harnessModal">
+        <div class="modal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:14px; font-weight:700;" id="modalHostTitle">New Session on workstation</div>
+              <div style="font-size:11px; color:var(--muted);">Auto-detected via SSH PATH probe</div>
+            </div>
+            <button class="icon-btn" id="closeModal">✕</button>
+          </div>
+          <div class="harness-list" id="harnessList"></div>
+        </div>
+      </div>
+
+      <!-- Simulated Android OS Bubble Overlay -->
+      <div class="android-sim" id="androidSim">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:12px; color:#94a3b8;">Android Home / Another App (e.g. Browser)</span>
+          <button class="icon-btn" id="closeOsSim">Back to App</button>
+        </div>
+        <div class="android-app-mock">
+          <div style="font-weight:600; color:var(--text); margin-bottom:6px;">Reading docs in Chrome...</div>
+          <p style="line-height:1.5;">Meanwhile, <strong>claude</strong> on <code>gpu-box</code> just hit a confirmation prompt (<code>blocked</code>). Android pops a native Bubble on the edge.</p>
+          <p style="color:#fcd34d; margin-top:12px;">👉 Tap the amber floating bubble on the right to pop open the live terminal right over Chrome!</p>
+        </div>
+        <div class="os-bubble" id="osBubbleBtn" title="Tap to expand Android Bubble">
+          <span style="font-family:var(--mono); font-size:11px; font-weight:700;">cld</span>
+          <span style="font-size:9px; color:#fcd34d;">blocked</span>
+        </div>
+        <div class="os-bubble-pop" id="osBubblePop">
+          <div class="term-mini-bar">
+            <div class="term-mini-left">
+              <span class="dot blocked"></span>
+              <span class="term-host">gpu-box</span>
+              <span class="term-title">train-eval</span>
+              <span class="badge-harness">claude</span>
+            </div>
+            <button class="icon-btn" id="collapseOsPop">Minimize</button>
+          </div>
+          <div class="terminal" style="font-size:11px;">
+<span class="t-purple">claude</span> <span class="t-dim">~/ml/eval-runner (main)</span>
+
+<span class="t-cyan">● Read</span> bench/metrics.py
+<span class="t-cyan">● Edit</span> bench/metrics.py (+18 -4)
+<div class="t-box"><span class="t-amber">? Allow command:</span>
+  pytest tests/test_metrics.py -q
+  <span class="t-green">[y] Yes</span>   [n] No   [a] Always</div>
+<span class="t-dim">&gt; </span><span class="cursor"></span></div>
+          <div class="keys-bar">
+            <button class="key-btn" style="color:#6ee7b7;" id="osQuickYes">Send "y"</button>
+            <button class="key-btn" id="osQuickNo">Send "n"</button>
+            <button class="key-btn" id="osOpenFull">Open Full App ↗</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Design Notes Panel -->
+  <div class="notes" id="notesPanel"></div>
+</div>
+
+<script>
+const hosts = [
+  {
+    id: 'workstation', name: 'workstation', proxy: 'direct · tailscale',
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'codex', name: 'Codex CLI', cmd: 'codex', installed: true, ver: 'v0.14' },
+      { id: 'agy', name: 'Antigravity CLI', cmd: 'agy', installed: true, ver: 'v0.8' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: false, ver: '' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'zsh' },
+    ]
+  },
+  {
+    id: 'gpu-box', name: 'gpu-box', proxy: 'via jump: bastion-eu',
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'codex', name: 'Codex CLI', cmd: 'codex', installed: false, ver: '' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: true, ver: 'v0.3' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  },
+  {
+    id: 'nas-prod', name: 'nas-prod', proxy: 'via SOCKS5 :1080',
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: false, ver: '' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: false, ver: '' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  }
+];
+
+let sessions = [
+  {
+    id: 's1', host: 'workstation', title: 'refactor-auth', harness: 'pi', dir: '~/git/api',
+    status: 'working', pinned: true,
+    output: `<span class="t-cyan">π pi</span> <span class="t-dim">~/git/api (feat/oauth-pkce) · claude-sonnet-4</span>
+
+<span class="t-dim">you:</span> Tighten token refresh locking so concurrent 401s only refresh once.
+
+<span class="t-blue">▸ read</span> src/auth/refresh.rs (142 lines)
+<span class="t-blue">▸ edit</span> src/auth/refresh.rs
+  <span class="t-green">+ let _guard = self.refresh_lock.lock().await;</span>
+  <span class="t-green">+ if self.token_fresh() { return Ok(self.current()); }</span>
+<span class="t-blue">▸ bash</span> cargo test auth::refresh
+  <span class="t-dim">running 6 tests...</span>
+  <span class="t-green">test auth::refresh::single_flight ... ok</span>
+  <span class="t-green">test auth::refresh::retry_on_401 ... ok</span>
+<span class="t-cyan">⠋</span> Verifying edge cases...<span class="cursor"></span>`
+  },
+  {
+    id: 's2', host: 'gpu-box', title: 'train-eval', harness: 'claude', dir: '~/ml/eval-runner',
+    status: 'blocked', pinned: true,
+    output: `<span class="t-purple">claude</span> <span class="t-dim">~/ml/eval-runner (main) · via bastion-eu</span>
+
+<span class="t-cyan">● Read</span> bench/metrics.py
+<span class="t-cyan">● Edit</span> bench/metrics.py (+18 -4)
+<div class="t-box"><span class="t-amber">⚠ Waiting for approval:</span>
+  Run: <b>pytest tests/test_metrics.py -q</b>
+  <span class="t-green">[y] Allow once</span>   [a] Allow session   [n] Deny</div>
+<span class="t-dim">&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's3', host: 'workstation', title: 'makepad-grid', harness: 'codex', dir: '~/git/whip-makepad',
+    status: 'done', pinned: true,
+    output: `<span class="t-green">codex</span> <span class="t-dim">~/git/whip-makepad (makepad-android)</span>
+
+<span class="t-green">✓ Completed in 41s</span>
+Batched cell background quads and glyph runs into two draw passes.
+Host benchmark (10k lines ANSI burst):
+  parse:  <span class="t-green">1.8 ms</span>
+  layout: <span class="t-green">0.6 ms</span>
+
+<span class="t-dim">codex&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's4', host: 'nas-prod', title: 'docker-logs', harness: 'shell', dir: '/srv/stack',
+    status: 'idle', pinned: true,
+    output: `<span class="t-dim">johtok@nas-prod:/srv/stack$</span> docker compose ps
+NAME          STATUS          PORTS
+caddy         Up 14 days      80/tcp, 443/tcp
+herdr-relay   Up 14 days      127.0.0.1:8787
+<span class="t-dim">johtok@nas-prod:/srv/stack$</span> <span class="cursor"></span>`
+  },
+  {
+    id: 's5', host: 'workstation', title: 'docs-site', harness: 'agy', dir: '~/git/docs',
+    status: 'idle', pinned: false,
+    output: `<span class="t-blue">agy</span> <span class="t-dim">~/git/docs</span>\nReady for next task.<span class="cursor"></span>`
+  },
+  {
+    id: 's6', host: 'gpu-box', title: 'dataset-clean', harness: 'opencode', dir: '~/data/v4',
+    status: 'working', pinned: false,
+    output: `<span class="t-cyan">opencode</span> <span class="t-dim">~/data/v4</span>\nDeduplicating 184,220 rows (74%)...<span class="cursor"></span>`
+  },
+  {
+    id: 's7', host: 'workstation', title: 'htop-monitor', harness: 'shell', dir: '~',
+    status: 'idle', pinned: false,
+    output: `<span class="t-dim">johtok@workstation:~$</span> uptime\n16:15:02 up 9 days, load average: 1.42, 1.18, 0.96<span class="cursor"></span>`
+  }
+];
+
+let concept = 'A';
+let activeId = 's1';
+let modalHostId = null;
+
+const conceptNotes = {
+  A: {
+    title: 'Concept A — Vertical Thumb Edge Scrubber (Your Idea)',
+    desc: 'Your pinned Active Set (e.g. 4 sessions) maps proportionally to vertical zones on a slim right-edge rail: 0–25%, 25–50%, 50–75%, 75–100%. Slide your thumb up or down to scrub instantly between sessions; a crisp HUD pill beside your thumb previews host, harness, and status.',
+    pros: [
+      'True one-handed, eyes-free spatial memory (top = session 1, bottom = session 4)',
+      'Zero vertical screen space stolen from the terminal',
+      'Status dots on the rail immediately show if another pinned agent turns amber (blocked)',
+      'Scales smoothly from 2 up to ~6 pinned sessions'
+    ],
+    cons: [
+      'Android system "Back" gesture also lives on the screen edge — needs either a slight inset or an explicit vertical-drag gesture angle / exclusion zone (setSystemGestureExclusionRects)',
+      'Slightly less discoverable for a brand-new user until first drag'
+    ],
+    tryIt: 'Drag up & down on the slim vertical bar on the right edge of the terminal! Watch the percentage range and live HUD follow your thumb.'
+  },
+  B: {
+    title: 'Concept B — Floating Bubble + Fan-Out Dock',
+    desc: 'A single Messenger-style floating bubble sits cleanly on the terminal edge showing your current harness and an amber badge if any other session needs attention. Tap to fan out your Active Set, or drag to reposition.',
+    pros: [
+      '100% consistent muscle memory with native Android Bubbles outside the app',
+      'Zero conflict with Android edge-back gestures (can be parked anywhere)',
+      'Gives you an instant glanceable alert badge for blocked sessions'
+    ],
+    cons: [
+      'Two steps (tap → tap) instead of one fluid scrub gesture',
+      'Floating circle covers ~48×48px of terminal cells wherever parked'
+    ],
+    tryIt: 'Tap the floating circle on the right to fan out your Active Set, or click "Sim Android Bubble" at the top to test the OS-level floating bubble.'
+  },
+  C: {
+    title: 'Concept C — Minimal Top Status Strip (Pi-Style)',
+    desc: 'A single 30px strip at the top shows compact pills for your Active Set with live status dots. Tap a pill (or swipe left/right on the bottom key bar) to switch.',
+    pros: [
+      'Immediately visible, zero learning curve, zero edge-gesture conflicts',
+      'Always see all pinned session names + statuses simultaneously',
+      'Cleanest for wide/landscape or tablet screens'
+    ],
+    cons: [
+      'Harder to reach one-handed with your thumb on a tall phone (Galaxy S26)',
+      'Costs ~32px of vertical terminal rows'
+    ],
+    tryIt: 'Tap the pills along the top bar to switch sessions, or click "All (7)" to pin/unpin sessions from your Overview.'
+  },
+  D: {
+    title: 'Concept D — Hybrid: Inset Edge Scrubber + Prompt Composer Drawer',
+    desc: 'Combines your vertical edge scrubber (inset 6px with Android gesture-exclusion so Back never misfires) + a collapsible harness-agnostic Prompt Composer drawer at the bottom. Write/edit/dictate multi-line prompts cleanly, then send via bracketed paste into Pi, Claude, Codex, or anything.',
+    pros: [
+      'Best one-handed switching (edge scrubber) without fighting Android Back gesture',
+      'Solves the #1 mobile agent pain point (editing multi-line prompts) for EVERY harness without brittle Chat Views',
+      'Pair with native Android OS Bubbles when you leave the app'
+    ],
+    cons: [
+      'Slightly more UI surface when the Draft drawer is open (auto-collapses after Send)'
+    ],
+    tryIt: 'Scrub the inset right rail AND type a multi-line prompt in the Draft drawer below and hit Send — it injects straight into whichever harness is active!'
+  }
+};
+
+function pinnedSessions() { return sessions.filter(s => s.pinned); }
+function activeSession() {
+  return pinnedSessions().find(s => s.id === activeId) || pinnedSessions()[0] || sessions[0];
+}
+
+function renderAll() {
+  const pinned = pinnedSessions();
+  const cur = activeSession();
+  if (cur) activeId = cur.id;
+
+  // Header
+  document.getElementById('hdrDot').className = 'dot ' + cur.status;
+  document.getElementById('hdrHost').textContent = cur.host;
+  document.getElementById('hdrTitle').textContent = cur.title;
+  document.getElementById('hdrHarness').textContent = cur.harness;
+  document.getElementById('openOverviewMini').textContent = `All (${sessions.length})`;
+  document.getElementById('btnOverview').textContent = `Overview (${sessions.length} open)`;
+
+  // Terminal
+  document.getElementById('terminalOut').innerHTML = cur.output;
+
+  // Concept visibility
+  const scrubber = document.getElementById('edgeScrubber');
+  const topStrip = document.getElementById('topStrip');
+  const bubbleLayer = document.getElementById('bubbleLayer');
+  const composer = document.getElementById('composerDrawer');
+
+  scrubber.classList.toggle('visible', concept === 'A' || concept === 'D');
+  scrubber.classList.toggle('inset', concept === 'D');
+  topStrip.classList.toggle('visible', concept === 'C');
+  bubbleLayer.classList.toggle('visible', concept === 'B');
+  if (concept === 'D') composer.classList.add('open');
+  else composer.classList.remove('open');
+
+  // Render Scrubber Segments
+  const track = document.getElementById('scrubberTrack');
+  track.innerHTML = '';
+  pinned.forEach((s) => {
+    const seg = document.createElement('div');
+    seg.className = 'scrubber-seg' + (s.id === activeId ? ' active' : '');
+    seg.innerHTML = `<span class="seg-dot ${s.status}"></span>`;
+    track.appendChild(seg);
+  });
+
+  // Render Top Strip
+  topStrip.innerHTML = '';
+  pinned.forEach((s, i) => {
+    const pill = document.createElement('button');
+    pill.className = 'top-pill' + (s.id === activeId ? ' active' : '');
+    pill.innerHTML = `<span class="dot ${s.status}"></span>${i+1} ${s.harness}:${s.title}`;
+    pill.onclick = () => { activeId = s.id; renderAll(); };
+    topStrip.appendChild(pill);
+  });
+
+  // Render Bubble & Fan
+  const idx = pinned.findIndex(s => s.id === activeId);
+  document.getElementById('bubbleCode').textContent = cur.harness.slice(0, 3);
+  document.getElementById('bubbleCount').textContent = `${idx + 1}/${pinned.length}`;
+  const blockedOthers = pinned.filter(s => s.id !== activeId && s.status === 'blocked').length;
+  const alertEl = document.getElementById('bubbleAlert');
+  alertEl.style.display = blockedOthers > 0 ? 'flex' : 'none';
+  alertEl.textContent = blockedOthers;
+
+  const fan = document.getElementById('bubbleFan');
+  fan.innerHTML = '';
+  pinned.forEach((s) => {
+    const item = document.createElement('div');
+    item.className = 'fan-item' + (s.id === activeId ? ' active' : '');
+    item.innerHTML = `
+      <div class="fan-left">
+        <span class="dot ${s.status}"></span>
+        <div>
+          <div style="font-weight:600;">${s.title}</div>
+          <div class="fan-meta">${s.host} · ${s.harness}</div>
+        </div>
+      </div>
+      <span class="fan-meta">${s.status}</span>
+    `;
+    item.onclick = () => { activeId = s.id; fan.classList.remove('open'); renderAll(); };
+    fan.appendChild(item);
+  });
+  const more = document.createElement('div');
+  more.className = 'fan-item';
+  more.style.borderTop = '1px solid rgba(255,255,255,0.08)';
+  more.innerHTML = `<span style="color:#93c5fd; font-weight:600;">+ All Sessions / New...</span>`;
+  more.onclick = () => { fan.classList.remove('open'); openOverview(); };
+  fan.appendChild(more);
+
+  // Notes panel
+  const n = conceptNotes[concept];
+  document.getElementById('notesPanel').innerHTML = `
+    <h2>${n.title}</h2>
+    <p>${n.desc}</p>
+    <div class="try-box"><strong>Try it right now:</strong> ${n.tryIt}</div>
+    <div class="pros-cons">
+      <div class="box">
+        <h3>Strengths</h3>
+        <ul>${n.pros.map(x => `<li>${x}</li>`).join('')}</ul>
+      </div>
+      <div class="box">
+        <h3>Tradeoffs</h3>
+        <ul>${n.cons.map(x => `<li>${x}</li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="gesture-hint">
+      Active Set (${pinned.length} pinned): ${pinned.map((s, i) => {
+        const a = Math.round(i * 100 / pinned.length);
+        const b = Math.round((i + 1) * 100 / pinned.length);
+        return `[${a}–${b}%: ${s.harness}/${s.title}]`;
+      }).join('  ')}
+    </div>
+  `;
+}
+
+// Edge scrubber interaction
+const scrubberEl = document.getElementById('edgeScrubber');
+const hudEl = document.getElementById('scrubHud');
+let scrubbing = false;
+
+function handleScrub(clientY) {
+  const pinned = pinnedSessions();
+  if (!pinned.length) return;
+  const rect = scrubberEl.getBoundingClientRect();
+  const rel = Math.max(0, Math.min(0.9999, (clientY - rect.top) / rect.height));
+  const idx = Math.floor(rel * pinned.length);
+  const chosen = pinned[idx];
+  const p0 = Math.round((idx / pinned.length) * 100);
+  const p1 = Math.round(((idx + 1) / pinned.length) * 100);
+
+  if (chosen.id !== activeId) {
+    activeId = chosen.id;
+    renderAll();
+  }
+  const hudY = Math.max(46, Math.min(rect.height - 30, clientY - rect.top + 10));
+  hudEl.style.top = hudY + 'px';
+  document.getElementById('hudName').textContent = chosen.title;
+  document.getElementById('hudPct').textContent = `${p0}–${p1}%`;
+  document.getElementById('hudSub').textContent = `${chosen.host} · ${chosen.harness} · ${chosen.dir}`;
+  document.getElementById('hudStatus').innerHTML = `<span class="dot ${chosen.status}"></span><span>${chosen.status}</span>`;
+  hudEl.classList.add('show');
+}
+
+scrubberEl.addEventListener('pointerdown', (e) => {
+  scrubbing = true;
+  scrubberEl.classList.add('scrubbing');
+  scrubberEl.setPointerCapture(e.pointerId);
+  handleScrub(e.clientY);
+});
+scrubberEl.addEventListener('pointermove', (e) => {
+  if (!scrubbing) return;
+  handleScrub(e.clientY);
+});
+function endScrub() {
+  scrubbing = false;
+  scrubberEl.classList.remove('scrubbing');
+  hudEl.classList.remove('show');
+}
+scrubberEl.addEventListener('pointerup', endScrub);
+scrubberEl.addEventListener('pointercancel', endScrub);
+
+// Concept tabs
+document.querySelectorAll('.ctab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.ctab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    concept = btn.dataset.c;
+    document.getElementById('bubbleFan').classList.remove('open');
+    renderAll();
+  };
+});
+
+// Bubble toggle
+document.getElementById('floatBubble').onclick = () => {
+  document.getElementById('bubbleFan').classList.toggle('open');
+};
+
+// Composer drawer
+document.getElementById('toggleComposer').onclick = () => {
+  document.getElementById('composerDrawer').classList.toggle('open');
+};
+document.getElementById('closeComposer').onclick = () => {
+  document.getElementById('composerDrawer').classList.remove('open');
+};
+document.getElementById('composerSend').onclick = () => {
+  const input = document.getElementById('composerInput');
+  const val = input.value.trim();
+  if (!val) return;
+  const cur = activeSession();
+  cur.output = cur.output.replace('<span class="cursor"></span>', '') +
+    `\n<span class="t-green">&gt; ${val.replace(/</g, '&lt;')}</span>\n<span class="t-cyan">⠋</span> Processing in ${cur.harness}...<span class="cursor"></span>`;
+  cur.status = 'working';
+  input.value = '';
+  renderAll();
+  const term = document.getElementById('terminalOut');
+  term.scrollTop = term.scrollHeight;
+};
+
+// Sticky Ctrl/Alt
+['ctrlKey', 'altKey'].forEach(id => {
+  document.getElementById(id).onclick = (e) => e.target.classList.toggle('sticky');
+});
+
+// Overview sheet
+function renderOverview() {
+  const body = document.getElementById('overviewBody');
+  body.innerHTML = '';
+  const pinnedCount = pinnedSessions().length;
+  document.getElementById('overviewSub').textContent = `${hosts.length} PCs connected · ${sessions.length} sessions open · ${pinnedCount} in Active Set`;
+  document.getElementById('activeCountLabel').textContent = `${pinnedCount} pinned in Focused View`;
+
+  hosts.forEach(h => {
+    const hs = sessions.filter(s => s.host === h.id);
+    const card = document.createElement('div');
+    card.className = 'host-card';
+    card.innerHTML = `
+      <div class="host-head">
+        <div class="host-name">
+          <span class="dot done"></span>
+          <span>${h.name}</span>
+          <span class="proxy-tag">${h.proxy}</span>
+        </div>
+        <button class="add-sess-btn" data-host="${h.id}">+ Session</button>
+      </div>
+    `;
+    hs.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'sess-row';
+      row.innerHTML = `
+        <div class="sess-left">
+          <span class="dot ${s.status}"></span>
+          <div class="sess-info">
+            <div class="sess-title">${s.title} <span class="badge-harness">${s.harness}</span></div>
+            <div class="sess-path">${s.dir} · ${s.status}</div>
+          </div>
+        </div>
+        <button class="pin-btn ${s.pinned ? 'pinned' : ''}">${s.pinned ? '★ Active' : '+ Focus'}</button>
+      `;
+      row.querySelector('.sess-left').onclick = () => {
+        s.pinned = true;
+        activeId = s.id;
+        closeOverview();
+        renderAll();
+      };
+      row.querySelector('.pin-btn').onclick = () => {
+        if (s.pinned && pinnedSessions().length === 1) return;
+        s.pinned = !s.pinned;
+        renderOverview();
+        renderAll();
+      };
+      card.appendChild(row);
+    });
+    card.querySelector('.add-sess-btn').onclick = () => openHarnessModal(h.id);
+    body.appendChild(card);
+  });
+}
+
+function openOverview() {
+  renderOverview();
+  document.getElementById('overviewSheet').classList.add('open');
+}
+function closeOverview() {
+  document.getElementById('overviewSheet').classList.remove('open');
+}
+document.getElementById('btnOverview').onclick = openOverview;
+document.getElementById('openOverviewMini').onclick = openOverview;
+document.getElementById('closeOverview').onclick = closeOverview;
+document.getElementById('goFocused').onclick = closeOverview;
+
+// New Session Harness Modal
+function openHarnessModal(hostId) {
+  modalHostId = hostId;
+  const h = hosts.find(x => x.id === hostId);
+  document.getElementById('modalHostTitle').textContent = `New Session on ${h.name}`;
+  const list = document.getElementById('harnessList');
+  list.innerHTML = '';
+  h.harnesses.forEach(hr => {
+    const opt = document.createElement('div');
+    opt.className = 'harness-opt' + (hr.installed ? '' : ' missing');
+    opt.innerHTML = `
+      <div>
+        <div style="font-weight:600;">${hr.name}</div>
+        <div style="font-family:var(--mono); font-size:10.5px; color:var(--muted);">${hr.cmd}</div>
+      </div>
+      <span class="h-badge ${hr.installed ? 'h-ok' : 'h-no'}">${hr.installed ? '✓ ' + hr.ver : 'not found'}</span>
+    `;
+    if (hr.installed) {
+      opt.onclick = () => {
+        const id = 's' + (sessions.length + 1);
+        sessions.push({
+          id, host: h.id, title: `${hr.id}-${sessions.length + 1}`, harness: hr.id, dir: '~',
+          status: 'idle', pinned: true,
+          output: `<span class="t-cyan">${hr.cmd}</span> <span class="t-dim">started on ${h.name}</span>\nReady.<span class="cursor"></span>`
+        });
+        activeId = id;
+        document.getElementById('harnessModal').classList.remove('open');
+        closeOverview();
+        renderAll();
+      };
+    }
+    list.appendChild(opt);
+  });
+  document.getElementById('harnessModal').classList.add('open');
+}
+document.getElementById('closeModal').onclick = () => document.getElementById('harnessModal').classList.remove('open');
+
+// Android Bubble Simulation
+document.getElementById('btnOsBubble').onclick = () => {
+  document.getElementById('androidSim').classList.add('open');
+};
+document.getElementById('closeOsSim').onclick = () => {
+  document.getElementById('androidSim').classList.remove('open');
+  document.getElementById('osBubblePop').classList.remove('open');
+};
+document.getElementById('osBubbleBtn').onclick = () => {
+  document.getElementById('osBubblePop').classList.toggle('open');
+};
+document.getElementById('collapseOsPop').onclick = () => {
+  document.getElementById('osBubblePop').classList.remove('open');
+};
+document.getElementById('osQuickYes').onclick = () => {
+  const s2 = sessions.find(s => s.id === 's2');
+  if (s2) s2.status = 'working';
+  document.getElementById('osBubblePop').classList.remove('open');
+  document.getElementById('androidSim').classList.remove('open');
+  activeId = 's2';
+  renderAll();
+};
+document.getElementById('osQuickNo').onclick = () => {
+  document.getElementById('osBubblePop').classList.remove('open');
+};
+document.getElementById('osOpenFull').onclick = () => {
+  activeId = 's2';
+  document.getElementById('osBubblePop').classList.remove('open');
+  document.getElementById('androidSim').classList.remove('open');
+  renderAll();
+};
+
+renderAll();
+</script>
+</body>
+</html>

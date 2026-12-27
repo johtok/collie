@@ -230,6 +230,7 @@ fn runtime_inner_with_state(
         id: id.to_owned(),
         incarnation: 1,
         config: zeroize::Zeroizing::new(runtime_config),
+        native: None,
         state: Mutex::new(state),
         agents: AgentSessionManager::new(id.to_owned(), 1, herdr.clone()),
         operations: RemoteOperationManager::default(),

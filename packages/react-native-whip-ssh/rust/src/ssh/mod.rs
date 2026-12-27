@@ -794,6 +794,7 @@ struct RusshHandler {
     agent: Arc<AgentState>,
     lifecycle: Arc<ConnectionLifecycle>,
     reverse_forwards: Arc<reverse_forward::Routes>,
+    pinned_hosts: Option<Arc<KnownHosts>>,
     #[cfg(test)]
     fixture_key: Option<russh::keys::PublicKey>,
 }
@@ -821,9 +822,12 @@ impl RusshHandler {
         if let Some(key) = &self.fixture_key {
             return Ok(key == server_public_key);
         }
-        let decision = known_hosts()
-            .read()
-            .check(&self.host, self.port, server_public_key);
+        let decision = match &self.pinned_hosts {
+            Some(pins) => pins.check(&self.host, self.port, server_public_key),
+            None => known_hosts()
+                .read()
+                .check(&self.host, self.port, server_public_key),
+        };
         match decision {
             HostKeyDecision::Trusted => Ok(true),
             HostKeyDecision::Unknown(challenge) => Err(TransportError::HostKeyUnknown(challenge)),
@@ -1153,7 +1157,7 @@ async fn connect_compatibility_session(
     Ok(())
 }
 
-fn ssh_host_identity(connection: &SshConnectionConfig) -> (String, u16) {
+pub(crate) fn ssh_host_identity(connection: &SshConnectionConfig) -> (String, u16) {
     let host = connection.host.trim();
     if connection.tailcat_address.is_some() && connection.tailcat_ssh_server {
         (format!("tailcat-ssh:{host}"), 22)
@@ -1166,12 +1170,13 @@ async fn connect_inner(
     connection: &SshConnectionConfig,
     jump: Option<&Session>,
 ) -> Result<Arc<Session>, TransportError> {
-    connect_inner_guarded(connection, jump, None).await
+    connect_inner_guarded(connection, jump, None, None).await
 }
 async fn connect_inner_guarded(
     connection: &SshConnectionConfig,
     jump: Option<&Session>,
     control: Option<&crate::ssh_workflows::Control>,
+    pinned_hosts: Option<Arc<KnownHosts>>,
 ) -> Result<Arc<Session>, TransportError> {
     check_workflow_control(control)?;
     if connection.tailcat_ssh_server && connection.tailcat_address.is_none() {
@@ -1204,6 +1209,7 @@ async fn connect_inner_guarded(
         agent: agent.clone(),
         lifecycle: lifecycle.clone(),
         reverse_forwards: reverse_forwards.clone(),
+        pinned_hosts,
         #[cfg(test)]
         fixture_key: None,
     };

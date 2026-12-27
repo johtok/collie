@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Whip Native v2 — Floating Bubbles + SSH Tunnels</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12161d;
+    --surface-2: #181e28;
+    --surface-3: #222b38;
+    --border: rgba(255,255,255,0.08);
+    --border-hi: rgba(255,255,255,0.16);
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --working: #38bdf8;
+    --blocked: #f59e0b;
+    --done: #34d399;
+    --idle: #64748b;
+    --mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: #06080b; color: var(--text);
+    font-family: var(--sans); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* Playground top bar */
+  .controls {
+    width: 100%; max-width: 1080px; padding: 12px 18px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #090b0f;
+  }
+  .brand { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .brand a { color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 400; }
+  .brand a:hover { color: var(--text); }
+  .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mbtn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 11px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: 0.12s;
+  }
+  .mbtn:hover { color: var(--text); border-color: var(--border-hi); }
+  .mbtn.active { background: rgba(88,166,255,0.16); border-color: rgba(88,166,255,0.5); color: #93c5fd; }
+  .mbtn.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+
+  .stage {
+    width: 100%; max-width: 1080px; padding: 18px;
+    display: grid; grid-template-columns: 404px 1fr; gap: 26px; align-items: start;
+  }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* Full-bleed mobile mode on actual phones */
+  @media (max-width: 520px) {
+    html, body { height: 100dvh; overflow: hidden; background: var(--bg); }
+    .controls {
+      padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; gap: 6px;
+    }
+    .brand { display: none; }
+    .mode-bar { flex-wrap: nowrap; flex-shrink: 0; }
+    .mbtn { padding: 5px 9px; font-size: 11.5px; white-space: nowrap; }
+    .stage {
+      flex: 1; width: 100%; padding: 0; display: flex; flex-direction: column;
+      min-height: 0; overflow: hidden;
+    }
+    .phone {
+      width: 100% !important; height: 100% !important; flex: 1;
+      border-radius: 0 !important; border: none !important; box-shadow: none !important;
+    }
+    .status-bar, .notes { display: none !important; }
+  }
+
+  .phone {
+    width: 392px; height: 816px; border-radius: 40px;
+    background: var(--bg); border: 6px solid #1d232d;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+    position: relative; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 30px; padding: 0 22px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); background: #080a0d; z-index: 20;
+  }
+  .camera-dot { width: 11px; height: 11px; border-radius: 50%; background: #000; border: 1px solid rgba(255,255,255,0.08); }
+  .screen { flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Status dots */
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .dot.working { background: var(--working); box-shadow: 0 0 7px var(--working); }
+  .dot.blocked { background: var(--blocked); box-shadow: 0 0 8px var(--blocked); animation: pulse 1.3s infinite; }
+  .dot.done { background: var(--done); }
+  .dot.idle { background: var(--idle); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+
+  /* Minimal top bar inside Terminal / Browser */
+  .mini-bar {
+    height: 34px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+    background: #0d1117; border-bottom: 1px solid var(--border); font-size: 12px; flex-shrink: 0; gap: 6px;
+  }
+  .mini-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mini-host { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .mini-title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 5px;
+    background: rgba(88,166,255,0.12); color: #93c5fd; border: 1px solid rgba(88,166,255,0.22);
+    flex-shrink: 0;
+  }
+  .badge.green { background: rgba(52,211,153,0.12); color: #6ee7b7; border-color: rgba(52,211,153,0.28); }
+  .icon-btn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 7px; padding: 3px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+  /* Main views inside app: Terminal OR Tunneled Browser */
+  .view-pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .view-pane.active { display: flex; }
+
+  .terminal {
+    flex: 1; background: #090c10; padding: 10px 12px; font-family: var(--mono);
+    font-size: 11.5px; line-height: 1.5; overflow-y: auto;
+    color: #d0d7de; white-space: pre-wrap; word-break: break-word;
+  }
+  .t-dim { color: #6e7681; }
+  .t-blue { color: #58a6ff; }
+  .t-green { color: #3fb950; }
+  .t-amber { color: #f59e0b; }
+  .t-purple { color: #bc8cff; }
+  .t-cyan { color: #39c5cf; }
+  .t-box {
+    display: block; margin: 6px 0; padding: 7px 9px;
+    border-left: 2px solid var(--blocked); background: rgba(245,158,11,0.08);
+    border-radius: 0 6px 6px 0;
+  }
+  .cursor {
+    display: inline-block; width: 7px; height: 13px; background: #58a6ff;
+    vertical-align: middle; animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* Tunneled Browser View */
+  .browser-bar {
+    padding: 6px 8px; background: #0f141b; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .url-pill {
+    flex: 1; background: #090c10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 9px; font-family: var(--mono); font-size: 11px; color: #93c5fd;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .browser-page {
+    flex: 1; background: #0e131b; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+  .webapp-card {
+    background: #141b26; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px;
+  }
+  .webapp-kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .kpi { background: #0c1017; border: 1px solid var(--border); border-radius: 9px; padding: 10px; }
+  .kpi-v { font-size: 18px; font-weight: 700; color: var(--done); font-family: var(--mono); }
+  .kpi-l { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Prompt Composer Drawer */
+  .composer-drawer {
+    background: #10151c; border-top: 1px solid var(--border-hi);
+    padding: 8px 10px; display: none; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .composer-drawer.open { display: flex; }
+  .composer-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .composer-row { display: flex; gap: 6px; align-items: flex-end; }
+  .composer-input {
+    flex: 1; background: #090c10; border: 1px solid var(--border-hi); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 12.5px; padding: 7px 9px;
+    resize: none; height: 50px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .composer-send {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; height: 34px;
+  }
+
+  /* Extra Keys Bar */
+  .keys-bar {
+    background: #11151b; border-top: 1px solid var(--border);
+    padding: 6px 8px; display: flex; gap: 5px; align-items: center; overflow-x: auto; flex-shrink: 0;
+  }
+  .key-btn {
+    background: #1a202a; border: 1px solid rgba(255,255,255,0.08); color: var(--text);
+    font-family: var(--mono); font-size: 11px; padding: 6px 8px; border-radius: 7px;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .key-btn.sticky { background: rgba(88,166,255,0.25); border-color: var(--accent); color: #93c5fd; }
+  .key-btn.draft-btn { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+
+  /* Floating Draggable Bubble (in-app) */
+  .bubble-scrim {
+    position: absolute; inset: 0; background: rgba(5,7,10,0.45); backdrop-filter: blur(2px);
+    z-index: 22; display: none;
+  }
+  .bubble-scrim.open { display: block; }
+
+  .float-bubble {
+    position: absolute; right: 12px; top: 340px; z-index: 25;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: linear-gradient(145deg, #1f2937, #111827);
+    border: 2px solid rgba(88,166,255,0.65);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; transition: left 0.2s cubic-bezier(.2,.9,.3,1), transform 0.12s;
+  }
+  .float-bubble.dragging { transition: none; cursor: grabbing; transform: scale(1.06); }
+  .float-bubble.has-blocked { border-color: var(--blocked); box-shadow: 0 10px 28px rgba(0,0,0,0.65), 0 0 16px rgba(245,158,11,0.32); }
+  .b-code { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--text); }
+  .b-sub { font-size: 9px; color: var(--muted); margin-top: -1px; }
+  .b-badge {
+    position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px;
+    border-radius: 999px; background: var(--blocked); color: #090b0f;
+    font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #090c10;
+  }
+
+  /* Bubble Fan-Out Panel */
+  .bubble-fan {
+    position: absolute; z-index: 24; width: min(268px, calc(100% - 84px));
+    max-height: calc(100% - 110px); overflow-y: auto;
+    background: rgba(15, 20, 28, 0.98); border: 1px solid var(--border-hi);
+    border-radius: 16px; padding: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+    display: none; flex-direction: column; gap: 6px;
+  }
+  .bubble-fan.open { display: flex; }
+  .fan-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 2px 6px; }
+  .fan-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 9px; border-radius: 10px; cursor: pointer; font-size: 12px;
+    border: 1px solid transparent; transition: 0.1s;
+  }
+  .fan-item:hover { background: var(--surface-2); }
+  .fan-item.active { background: rgba(88,166,255,0.15); border-color: rgba(88,166,255,0.38); }
+  .fan-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .fan-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fan-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .fan-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    padding-top: 6px; border-top: 1px solid var(--border);
+  }
+  .fan-act {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+    padding: 7px 8px; border-radius: 9px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    text-align: center;
+  }
+  .fan-act:hover { border-color: var(--border-hi); background: var(--surface-3); }
+
+  /* Sheets: Overview & Tunnels */
+  .sheet {
+    position: absolute; inset: 0; background: #0a0d12; z-index: 30;
+    display: none; flex-direction: column;
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #0f141c; flex-shrink: 0;
+  }
+  .sheet-title { font-size: 14.5px; font-weight: 700; }
+  .sheet-sub { font-size: 11px; color: var(--muted); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .sheet-foot {
+    padding: 10px 12px; border-top: 1px solid var(--border); background: #0f141c;
+    display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .primary-btn {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 13px; border-radius: 9px; cursor: pointer;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 13px; overflow: hidden;
+  }
+  .card-head {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); gap: 6px;
+  }
+  .host-name { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .proxy-tag {
+    font-family: var(--mono); font-size: 9.5px; color: var(--muted);
+    background: var(--surface-3); padding: 2px 6px; border-radius: 4px;
+  }
+  .row {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+  .row-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .pill-btn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 10.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer; flex-shrink: 0;
+  }
+  .pill-btn.on { background: rgba(88,166,255,0.18); border-color: rgba(88,166,255,0.5); color: #93c5fd; font-weight: 600; }
+  .pill-btn.live { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #6ee7b7; font-weight: 600; }
+
+  /* Add Session Modal */
+  .modal-bg {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.7); z-index: 40;
+    display: none; align-items: flex-end; padding: 10px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    width: 100%; background: #131922; border: 1px solid var(--border-hi);
+    border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .harness-opt {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 11px; border-radius: 10px; background: var(--surface-2);
+    border: 1px solid var(--border); cursor: pointer; font-size: 12.5px;
+  }
+  .harness-opt:hover:not(.missing) { border-color: rgba(88,166,255,0.5); background: var(--surface-3); }
+  .harness-opt.missing { opacity: 0.4; cursor: not-allowed; }
+
+  /* Android System Bubble Simulation (Messenger / Google Messages style!) */
+  .android-sim {
+    position: absolute; inset: 0; z-index: 45; display: none; flex-direction: column;
+    background: radial-gradient(circle at 20% 15%, #192438, #0c111b 60%, #07090e);
+  }
+  .android-sim.open { display: flex; }
+  .os-chrome-bar {
+    padding: 8px 10px; background: #181c24; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
+  }
+  .os-chrome-url {
+    flex: 1; background: #0f1218; border-radius: 999px; padding: 5px 11px;
+    font-family: var(--mono); font-size: 11px; color: #94a3b8;
+  }
+  .os-body { flex: 1; padding: 14px; overflow-y: auto; }
+
+  /* Collapsed OS Bubble floating over Chrome */
+  .os-collapsed-bubble {
+    position: absolute; right: 12px; top: 130px; z-index: 48;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: linear-gradient(140deg, #1e293b, #0f172a);
+    border: 2.5px solid var(--blocked);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.7), 0 0 20px rgba(245,158,11,0.35);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none;
+  }
+  .os-collapsed-bubble.hidden { display: none; }
+
+  /* Expanded Android Bubbles Stack (exact Android 11+ / Google Messages pattern!) */
+  .os-expanded {
+    position: absolute; inset: 0; z-index: 49; display: none; flex-direction: column;
+    background: rgba(5, 8, 12, 0.72); backdrop-filter: blur(6px);
+    padding: 10px 10px 14px;
+  }
+  .os-expanded.open { display: flex; }
+  .os-bubble-row {
+    display: flex; align-items: center; gap: 8px; padding: 4px 2px 10px; overflow-x: auto; flex-shrink: 0;
+  }
+  .os-head {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; position: relative;
+    background: #18202c; border: 2px solid var(--border-hi);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--text);
+  }
+  .os-head.active { border-color: var(--accent); background: #1e2d44; transform: scale(1.06); }
+  .os-head.blocked { border-color: var(--blocked); }
+  .os-head .h-dot {
+    position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px;
+    border-radius: 50%; border: 2px solid #090c10;
+  }
+  .os-sheet {
+    flex: 1; background: #0a0d12; border: 1px solid var(--border-hi); border-radius: 20px;
+    overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+  }
+
+  /* Notes panel (desktop) */
+  .notes {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .notes h2 { margin: 0; font-size: 16px; }
+  .notes p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b6c2cf; }
+  .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+  .box h3 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .box ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.65; color: #cfd8e3; }
+  .try-box {
+    background: rgba(88,166,255,0.08); border: 1px solid rgba(88,166,255,0.25);
+    border-radius: 11px; padding: 12px; font-size: 12.5px; line-height: 1.55; color: #bfdbfe;
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="brand">
+    <span>Whip Native v2 · Bubbles + SSH Tunnels</span>
+    <a href="./index.html">← All mockups</a>
+  </div>
+  <div class="mode-bar">
+    <button class="mbtn active" id="mTerminal">Terminal</button>
+    <button class="mbtn" id="mBrowser">Tunneled Preview (:3000)</button>
+    <button class="mbtn" id="mTunnels">Tunnels (2 live)</button>
+    <button class="mbtn" id="mOverview">Overview (7)</button>
+    <button class="mbtn amber" id="mAndroidBubble">Android OS Bubble</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="status-bar">
+      <span>16:24</span>
+      <div class="camera-dot"></div>
+      <span>5G · 91%</span>
+    </div>
+
+    <div class="screen" id="screen">
+      <!-- VIEW 1: Terminal -->
+      <div class="view-pane active" id="paneTerminal">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="dot" id="hdrDot"></span>
+            <span class="mini-host" id="hdrHost">workstation</span>
+            <span class="mini-title" id="hdrTitle">refactor-auth</span>
+            <span class="badge" id="hdrHarness">pi</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="btnQuickTunnels" title="SSH Tunnels & Preview">🌐 2</button>
+            <button class="icon-btn" id="btnQuickOverview" title="All PCs & Sessions">All</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminalOut"></div>
+
+        <!-- Prompt Draft Drawer -->
+        <div class="composer-drawer" id="composerDrawer">
+          <div class="composer-head">
+            <span>Prompt Draft · bracketed paste → any harness</span>
+            <button class="icon-btn" id="closeComposer">Hide</button>
+          </div>
+          <div class="composer-row">
+            <textarea class="composer-input" id="composerInput" placeholder="Write multi-line prompt..."></textarea>
+            <button class="composer-send" id="composerSend">Send</button>
+          </div>
+        </div>
+
+        <div class="keys-bar">
+          <button class="key-btn">Esc</button>
+          <button class="key-btn">Tab</button>
+          <button class="key-btn" id="ctrlKey">Ctrl</button>
+          <button class="key-btn" id="altKey">Alt</button>
+          <button class="key-btn">⇧⏎</button>
+          <button class="key-btn">↑</button>
+          <button class="key-btn">↓</button>
+          <button class="key-btn draft-btn" id="toggleComposer">✎ Draft</button>
+        </div>
+      </div>
+
+      <!-- VIEW 2: Tunneled Browser Preview (with Floating Bubble STILL on top!) -->
+      <div class="view-pane" id="paneBrowser">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="dot done"></span>
+            <span class="mini-title" id="brHostTitle">workstation :3000</span>
+            <span class="badge green">SSH tunnel</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="brBackTerm">← Terminal</button>
+            <button class="icon-btn" id="brReload">↻</button>
+          </div>
+        </div>
+        <div class="browser-bar">
+          <div class="url-pill" id="brUrl">http://127.0.0.1:3000/dashboard</div>
+          <button class="icon-btn" id="brExternal" title="Open in system Chrome">Chrome ↗</button>
+        </div>
+        <div class="browser-page" id="browserPage">
+          <div class="webapp-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:14px;">Local Dev App (Tunneled via SSH)</strong>
+              <span class="badge green" id="brVer">live</span>
+            </div>
+            <p style="font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.5;">
+              Forwarded from <code>workstation:3000</code> through SSH (zero exposed ports). Notice your <strong>Floating Agent Bubble</strong> stays right on top so you can spot a bug, tap the bubble, tell <code>pi</code> or <code>claude</code> to fix it, and hit Reload!
+            </p>
+            <div class="webapp-kpi">
+              <div class="kpi"><div class="kpi-v" id="kpiBuild">pass</div><div class="kpi-l">Auth Refresh</div></div>
+              <div class="kpi"><div class="kpi-v">14ms</div><div class="kpi-l">Tunnel RTT</div></div>
+            </div>
+          </div>
+          <div class="webapp-card">
+            <div style="font-size:12px; font-weight:600; margin-bottom:6px;">Active Tunnel Route</div>
+            <div style="font-family:var(--mono); font-size:11px; color:var(--muted); line-height:1.6;">
+              phone 127.0.0.1:3000<br/>
+              &nbsp;&nbsp;↳ SSH direct-tcpip (via bastion-eu)<br/>
+              &nbsp;&nbsp;&nbsp;&nbsp;↳ workstation 127.0.0.1:3000 (vite)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- In-App Floating Draggable Bubble (persists across Terminal AND Tunneled Preview!) -->
+      <div class="bubble-scrim" id="bubbleScrim"></div>
+      <div class="float-bubble" id="floatBubble" title="Drag to reposition · Tap to fan out Active Set">
+        <span class="b-code" id="bubbleCode">pi</span>
+        <span class="b-sub" id="bubbleCount">1/4</span>
+        <span class="b-badge" id="bubbleAlert">!</span>
+      </div>
+      <div class="bubble-fan" id="bubbleFan"></div>
+
+      <!-- SHEET: Tunnels & Auto-Detected Ports -->
+      <div class="sheet" id="tunnelsSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">SSH Tunnels &amp; Previews</div>
+            <div class="sheet-sub">Auto-detected listening ports on connected PCs</div>
+          </div>
+          <button class="icon-btn" id="closeTunnels">Done</button>
+        </div>
+        <div class="sheet-body" id="tunnelsBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub">Works over jump hosts &amp; proxies</span>
+          <button class="primary-btn" id="addCustomPort">+ Forward Port</button>
+        </div>
+      </div>
+
+      <!-- SHEET: Overview (All PCs + Active Set Curation) -->
+      <div class="sheet" id="overviewSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">Herd Overview</div>
+            <div class="sheet-sub" id="overviewSub">3 PCs · 7 open · 4 in Bubble Set</div>
+          </div>
+          <button class="icon-btn" id="closeOverview">Done</button>
+        </div>
+        <div class="sheet-body" id="overviewBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub" id="activeCountLabel">4 pinned to Bubble</span>
+          <button class="primary-btn" id="goFocused">Back to Focused →</button>
+        </div>
+      </div>
+
+      <!-- MODAL: + Session Auto-Detected Harness Picker -->
+      <div class="modal-bg" id="harnessModal">
+        <div class="modal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:14px; font-weight:700;" id="modalHostTitle">New Session</div>
+              <div style="font-size:11px; color:var(--muted);">Detected via SSH PATH probe</div>
+            </div>
+            <button class="icon-btn" id="closeModal">✕</button>
+          </div>
+          <div id="harnessList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- ANDROID SYSTEM BUBBLE SIMULATION (outside the app, over Chrome!) -->
+      <div class="android-sim" id="androidSim">
+        <div class="os-chrome-bar">
+          <span style="color:#94a3b8; font-weight:700;">Chrome</span>
+          <div class="os-chrome-url">127.0.0.1:3000/dashboard</div>
+          <button class="icon-btn" id="closeOsSim">Exit Sim</button>
+        </div>
+        <div class="os-body">
+          <div class="webapp-card">
+            <strong style="font-size:14px;">Viewing your tunneled app in system Chrome</strong>
+            <p style="font-size:12px; color:var(--muted); line-height:1.55; margin:8px 0 0;">
+              Because Whip Native uses Android's native <strong>Bubbles API</strong> (exact same mechanism as Google Messages &amp; Messenger) plus a background SSH foreground service:
+            </p>
+            <ul style="font-size:12px; color:#cbd5e1; line-height:1.6; padding-left:18px; margin:8px 0 0;">
+              <li>Your SSH tunnels stay alive in system Chrome.</li>
+              <li>Your pinned agents float right over Chrome as a native Android Bubble.</li>
+              <li>When an agent hits <code>blocked</code> or <code>done</code>, the bubble badges immediately.</li>
+            </ul>
+            <p style="color:#fcd34d; font-size:12px; margin:12px 0 0;">
+              👉 Tap the amber floating bubble on the right to open the stacked Messenger-style Bubble sheet!
+            </p>
+          </div>
+        </div>
+
+        <!-- Collapsed Android Bubble -->
+        <div class="os-collapsed-bubble" id="osCollapsedBubble">
+          <span style="font-family:var(--mono); font-size:12px; font-weight:700;">cld</span>
+          <span style="font-size:9px; color:#fcd34d;">blocked</span>
+          <span class="b-badge">1</span>
+        </div>
+
+        <!-- Expanded Android Bubble Stack (Messenger / Google Messages style!) -->
+        <div class="os-expanded" id="osExpanded">
+          <div class="os-bubble-row" id="osBubbleRow"></div>
+          <div class="os-sheet">
+            <div class="mini-bar">
+              <div class="mini-left">
+                <span class="dot" id="osDot"></span>
+                <span class="mini-host" id="osHost">gpu-box</span>
+                <span class="mini-title" id="osTitle">train-eval</span>
+                <span class="badge" id="osHarness">claude</span>
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button class="icon-btn" id="osOpenApp">Full App ↗</button>
+                <button class="icon-btn" id="osCollapse">✕</button>
+              </div>
+            </div>
+            <div class="terminal" id="osTerm" style="font-size:11px;"></div>
+            <div class="keys-bar" id="osKeys">
+              <button class="key-btn" style="color:#6ee7b7;" id="osSendY">Send "y"</button>
+              <button class="key-btn" id="osSendN">Send "n"</button>
+              <button class="key-btn">Esc</button>
+              <button class="key-btn">Ctrl+C</button>
+              <button class="key-btn draft-btn" id="osQuickPrompt">✎ Quick reply</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Notes -->
+  <div class="notes">
+    <h2>v2 · Floating Bubbles (In-App + Android OS) + SSH Tunnels</h2>
+    <p>Unified around the <strong>Floating Bubble</strong> workflow you liked, with <strong>SSH port-forwarding &amp; browser preview</strong> wired in as a first-class workflow.</p>
+    <div class="try-box">
+      <strong>Try these 3 flows:</strong><br/>
+      1. <strong>Drag the floating bubble</strong> to left/right edge and tap it to switch sessions or jump to a tunneled preview.<br/>
+      2. Open <strong>Tunneled Preview (:3000)</strong> — notice the agent bubble floats right over your web preview so you can inspect + prompt in one tap.<br/>
+      3. Tap <strong>Android OS Bubble</strong> (amber button) to test the native Google Messages / Messenger stacked-bubble overlay right over system Chrome!
+    </div>
+    <div class="box">
+      <h3>How Android Bubbles Work Technically</h3>
+      <ul>
+        <li>Uses Android 11+ <code>Notification.BubbleMetadata</code> + a lightweight foreground service keeping SSH &amp; tunnels alive.</li>
+        <li>No scary <code>SYSTEM_ALERT_WINDOW</code> permission required — native Samsung One UI / Android bubble stack with drag-to-dismiss.</li>
+        <li>Each pinned Active Set session appears as a bubble head in the top stack when expanded.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>SSH Tunnels + Browser (Zero Bloat)</h3>
+      <ul>
+        <li>Auto-detects listening ports on connected PCs (<code>ss -tlnp</code>) or manual port entry.</li>
+        <li>Forwards over the existing <code>russh</code> session (works through jump hosts &amp; proxies).</li>
+        <li>Open either in the lightweight <strong>in-app preview</strong> (bubble stays on top!) OR in <strong>system Chrome</strong> via <code>127.0.0.1:&lt;port&gt;</code> (Android OS Bubble stays on top!).</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const hosts = [
+  {
+    id: 'workstation', name: 'workstation', proxy: 'direct · tailscale',
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'codex', name: 'Codex CLI', cmd: 'codex', installed: true, ver: 'v0.14' },
+      { id: 'agy', name: 'Antigravity CLI', cmd: 'agy', installed: true, ver: 'v0.8' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: false, ver: '' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'zsh' },
+    ]
+  },
+  {
+    id: 'gpu-box', name: 'gpu-box', proxy: 'via jump: bastion-eu',
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: true, ver: 'v0.3' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  },
+  {
+    id: 'nas-prod', name: 'nas-prod', proxy: 'via SOCKS5 :1080',
+    harnesses: [
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  }
+];
+
+let tunnels = [
+  { id: 't1', host: 'workstation', remotePort: 3000, localPort: 3000, proc: 'vite (web-app)', active: true },
+  { id: 't2', host: 'workstation', remotePort: 8765, localPort: 8765, proc: 'python3 (mockups)', active: true },
+  { id: 't3', host: 'gpu-box', remotePort: 6006, localPort: 6006, proc: 'tensorboard', active: false },
+  { id: 't4', host: 'nas-prod', remotePort: 8080, localPort: 8080, proc: 'grafana', active: false },
+];
+
+let sessions = [
+  {
+    id: 's1', host: 'workstation', title: 'refactor-auth', harness: 'pi', dir: '~/git/api',
+    status: 'working', pinned: true,
+    output: `<span class="t-cyan">π pi</span> <span class="t-dim">~/git/api (feat/oauth)</span>\n\n<span class="t-blue">▸ read</span> src/auth/refresh.rs\n<span class="t-blue">▸ edit</span> src/auth/refresh.rs (+12 -3)\n<span class="t-blue">▸ bash</span> cargo test auth::refresh\n  <span class="t-green">test auth::refresh::single_flight ... ok</span>\n<span class="t-cyan">⠋</span> Verifying edge cases...<span class="cursor"></span>`
+  },
+  {
+    id: 's2', host: 'gpu-box', title: 'train-eval', harness: 'claude', dir: '~/ml/eval',
+    status: 'blocked', pinned: true,
+    output: `<span class="t-purple">claude</span> <span class="t-dim">~/ml/eval · via bastion-eu</span>\n\n<span class="t-cyan">● Edit</span> bench/metrics.py (+18 -4)\n<div class="t-box"><span class="t-amber">⚠ Waiting for approval:</span>\n  Run: <b>pytest tests/test_metrics.py -q</b>\n  <span class="t-green">[y] Allow once</span>   [a] Always   [n] Deny</div>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's3', host: 'workstation', title: 'makepad-grid', harness: 'codex', dir: '~/git/whip-makepad',
+    status: 'done', pinned: true,
+    output: `<span class="t-green">codex</span> <span class="t-dim">~/git/whip-makepad</span>\n\n<span class="t-green">✓ Completed in 41s</span>\nBatched cell backgrounds &amp; glyph runs.\n\n<span class="t-dim">codex&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's4', host: 'nas-prod', title: 'docker-logs', harness: 'shell', dir: '/srv/stack',
+    status: 'idle', pinned: true,
+    output: `<span class="t-dim">johtok@nas-prod:/srv/stack$</span> docker compose ps\ncaddy         Up 14 days\n<span class="t-dim">johtok@nas-prod:/srv/stack$</span> <span class="cursor"></span>`
+  },
+  { id: 's5', host: 'workstation', title: 'docs-site', harness: 'agy', dir: '~/git/docs', status: 'idle', pinned: false, output: `<span class="t-blue">agy</span> Ready.<span class="cursor"></span>` },
+  { id: 's6', host: 'gpu-box', title: 'dataset-clean', harness: 'opencode', dir: '~/data/v4', status: 'working', pinned: false, output: `<span class="t-cyan">opencode</span> Deduplicating (74%)...<span class="cursor"></span>` },
+  { id: 's7', host: 'workstation', title: 'htop', harness: 'shell', dir: '~', status: 'idle', pinned: false, output: `<span class="t-dim">uptime</span> 9 days<span class="cursor"></span>` }
+];
+
+let activeId = 's1';
+let osActiveId = 's2';
+let currentView = 'terminal'; // 'terminal' | 'browser'
+let activeTunnelId = 't1';
+let bubbleSide = 'right';
+
+const pinnedSessions = () => sessions.filter(s => s.pinned);
+const getSession = (id) => sessions.find(s => s.id === id) || pinnedSessions()[0] || sessions[0];
+
+function setTopModeHighlight(id) {
+  ['mTerminal','mBrowser','mTunnels','mOverview'].forEach(k => document.getElementById(k).classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+}
+
+function renderAll() {
+  const pinned = pinnedSessions();
+  const cur = getSession(activeId);
+  activeId = cur.id;
+
+  // Header
+  document.getElementById('hdrDot').className = 'dot ' + cur.status;
+  document.getElementById('hdrHost').textContent = cur.host;
+  document.getElementById('hdrTitle').textContent = cur.title;
+  document.getElementById('hdrHarness').textContent = cur.harness;
+  document.getElementById('terminalOut').innerHTML = cur.output;
+
+  const liveTunnels = tunnels.filter(t => t.active);
+  document.getElementById('btnQuickTunnels').textContent = `🌐 ${liveTunnels.length}`;
+  document.getElementById('mTunnels').textContent = `Tunnels (${liveTunnels.length} live)`;
+  document.getElementById('mOverview').textContent = `Overview (${sessions.length})`;
+
+  // Active pane
+  document.getElementById('paneTerminal').classList.toggle('active', currentView === 'terminal');
+  document.getElementById('paneBrowser').classList.toggle('active', currentView === 'browser');
+
+  // Tunneled browser info
+  const tun = tunnels.find(t => t.id === activeTunnelId) || tunnels[0];
+  document.getElementById('brHostTitle').textContent = `${tun.host} :${tun.remotePort}`;
+  document.getElementById('brUrl').textContent = `http://127.0.0.1:${tun.localPort}/`;
+
+  // Floating Bubble state
+  const idx = pinned.findIndex(s => s.id === activeId);
+  const bubble = document.getElementById('floatBubble');
+  document.getElementById('bubbleCode').textContent = cur.harness.slice(0, 3);
+  document.getElementById('bubbleCount').textContent = `${Math.max(1, idx + 1)}/${pinned.length}`;
+  const blockedCount = pinned.filter(s => s.status === 'blocked').length;
+  const alertEl = document.getElementById('bubbleAlert');
+  alertEl.style.display = blockedCount > 0 ? 'flex' : 'none';
+  alertEl.textContent = blockedCount;
+  bubble.classList.toggle('has-blocked', blockedCount > 0);
+
+  // Fan-out content
+  const fan = document.getElementById('bubbleFan');
+  fan.innerHTML = `<div class="fan-section">Active Set (${pinned.length})</div>`;
+  pinned.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'fan-item' + (currentView === 'terminal' && s.id === activeId ? ' active' : '');
+    item.innerHTML = `
+      <div class="fan-left">
+        <span class="dot ${s.status}"></span>
+        <div style="min-width:0;">
+          <div class="fan-title">${s.title}</div>
+          <div class="fan-meta">${s.host} · ${s.harness}</div>
+        </div>
+      </div>
+      <span class="fan-meta" style="${s.status==='blocked'?'color:#fcd34d;font-weight:700;':''}">${s.status}</span>
+    `;
+    item.onclick = () => {
+      activeId = s.id;
+      currentView = 'terminal';
+      closeFan();
+      setTopModeHighlight('mTerminal');
+      renderAll();
+    };
+    fan.appendChild(item);
+  });
+
+  if (liveTunnels.length) {
+    const sec = document.createElement('div');
+    sec.className = 'fan-section';
+    sec.textContent = `Live Tunnels (${liveTunnels.length})`;
+    fan.appendChild(sec);
+    liveTunnels.forEach(t => {
+      const ti = document.createElement('div');
+      ti.className = 'fan-item' + (currentView === 'browser' && activeTunnelId === t.id ? ' active' : '');
+      ti.innerHTML = `
+        <div class="fan-left">
+          <span class="dot done"></span>
+          <div style="min-width:0;">
+            <div class="fan-title">🌐 :${t.remotePort} ${t.proc}</div>
+            <div class="fan-meta">${t.host} → 127.0.0.1:${t.localPort}</div>
+          </div>
+        </div>
+      `;
+      ti.onclick = () => {
+        activeTunnelId = t.id;
+        currentView = 'browser';
+        closeFan();
+        setTopModeHighlight('mBrowser');
+        renderAll();
+      };
+      fan.appendChild(ti);
+    });
+  }
+
+  const acts = document.createElement('div');
+  acts.className = 'fan-actions';
+  acts.innerHTML = `
+    <button class="fan-act" id="fanTunnels">🌐 All Tunnels</button>
+    <button class="fan-act" id="fanOverview">⊞ All (${sessions.length})</button>
+  `;
+  acts.querySelector('#fanTunnels').onclick = () => { closeFan(); openTunnels(); };
+  acts.querySelector('#fanOverview').onclick = () => { closeFan(); openOverview(); };
+  fan.appendChild(acts);
+
+  renderOsBubble();
+}
+
+// Position Fan relative to Bubble
+function positionFan() {
+  const screen = document.getElementById('screen');
+  const bubble = document.getElementById('floatBubble');
+  const fan = document.getElementById('bubbleFan');
+  const sr = screen.getBoundingClientRect();
+  const br = bubble.getBoundingClientRect();
+  const relTop = br.top - sr.top;
+  const fanH = Math.min(400, sr.height - 80);
+  const top = Math.max(42, Math.min(sr.height - fanH - 54, relTop - 120));
+  fan.style.top = top + 'px';
+  if (bubbleSide === 'right') {
+    fan.style.right = '72px';
+    fan.style.left = 'auto';
+  } else {
+    fan.style.left = '72px';
+    fan.style.right = 'auto';
+  }
+}
+
+function openFan() {
+  positionFan();
+  document.getElementById('bubbleFan').classList.add('open');
+  document.getElementById('bubbleScrim').classList.add('open');
+}
+function closeFan() {
+  document.getElementById('bubbleFan').classList.remove('open');
+  document.getElementById('bubbleScrim').classList.remove('open');
+}
+document.getElementById('bubbleScrim').onclick = closeFan;
+
+// Draggable Bubble with edge-snap + reliable mobile tap detection
+const bubbleEl = document.getElementById('floatBubble');
+let dragState = null;
+const DRAG_THRESHOLD_PX = 20;
+
+bubbleEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const screen = document.getElementById('screen').getBoundingClientRect();
+  const br = bubbleEl.getBoundingClientRect();
+  dragState = {
+    id: e.pointerId, startX: e.clientX, startY: e.clientY,
+    origLeft: br.left - screen.left, origTop: br.top - screen.top, moved: false
+  };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragState || e.pointerId !== dragState.id) return;
+  const dx = e.clientX - dragState.startX;
+  const dy = e.clientY - dragState.startY;
+  if (!dragState.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+    dragState.moved = true;
+    bubbleEl.classList.add('dragging');
+    closeFan();
+  }
+  if (!dragState.moved) return;
+  const screen = document.getElementById('screen').getBoundingClientRect();
+  const x = Math.max(8, Math.min(screen.width - 62, dragState.origLeft + dx));
+  const y = Math.max(40, Math.min(screen.height - 108, dragState.origTop + dy));
+  bubbleEl.style.left = x + 'px';
+  bubbleEl.style.right = 'auto';
+  bubbleEl.style.top = y + 'px';
+});
+function finishBubblePointer(e, cancelled) {
+  if (!dragState || e.pointerId !== dragState.id) return;
+  const wasMoved = dragState.moved;
+  bubbleEl.classList.remove('dragging');
+  dragState = null;
+  if (cancelled) return;
+  if (wasMoved) {
+    const screen = document.getElementById('screen').getBoundingClientRect();
+    const br = bubbleEl.getBoundingClientRect();
+    const mid = (br.left - screen.left) + 27;
+    if (mid < screen.width / 2) {
+      bubbleSide = 'left';
+      bubbleEl.style.left = '10px';
+      bubbleEl.style.right = 'auto';
+    } else {
+      bubbleSide = 'right';
+      bubbleEl.style.left = (screen.width - 64) + 'px';
+      bubbleEl.style.right = 'auto';
+    }
+  } else {
+    const fan = document.getElementById('bubbleFan');
+    if (fan.classList.contains('open')) closeFan(); else openFan();
+  }
+}
+window.addEventListener('pointerup', (e) => finishBubblePointer(e, false));
+window.addEventListener('pointercancel', (e) => finishBubblePointer(e, true));
+
+// Tunnels sheet
+function renderTunnels() {
+  const body = document.getElementById('tunnelsBody');
+  body.innerHTML = '';
+  hosts.forEach(h => {
+    const ht = tunnels.filter(t => t.host === h.id);
+    if (!ht.length) return;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-head">
+        <div class="host-name"><span class="dot done"></span><span>${h.name}</span><span class="proxy-tag">${h.proxy}</span></div>
+        <span class="row-sub">detected ports</span>
+      </div>
+    `;
+    ht.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main">
+          <span class="dot ${t.active ? 'done' : 'idle'}"></span>
+          <div style="min-width:0;">
+            <div class="row-title">:${t.remotePort} · ${t.proc}</div>
+            <div class="row-sub">${t.active ? `Live at http://127.0.0.1:${t.localPort}` : 'Tap Forward to tunnel over SSH'}</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:5px;">
+          ${t.active ? `<button class="pill-btn on open-btn">Preview</button>` : ''}
+          <button class="pill-btn ${t.active ? 'live' : ''} tog-btn">${t.active ? 'On' : 'Forward'}</button>
+        </div>
+      `;
+      row.querySelector('.tog-btn').onclick = () => {
+        t.active = !t.active;
+        renderTunnels();
+        renderAll();
+      };
+      const openBtn = row.querySelector('.open-btn');
+      if (openBtn) {
+        openBtn.onclick = () => {
+          activeTunnelId = t.id;
+          currentView = 'browser';
+          closeTunnels();
+          setTopModeHighlight('mBrowser');
+          renderAll();
+        };
+      }
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+  });
+}
+function openTunnels() { renderTunnels(); document.getElementById('tunnelsSheet').classList.add('open'); setTopModeHighlight('mTunnels'); }
+function closeTunnels() { document.getElementById('tunnelsSheet').classList.remove('open'); setTopModeHighlight(currentView==='browser'?'mBrowser':'mTerminal'); }
+
+document.getElementById('addCustomPort').onclick = () => {
+  const port = 4000 + tunnels.length;
+  tunnels.unshift({ id: 't' + Date.now(), host: 'workstation', remotePort: port, localPort: port, proc: 'custom service', active: true });
+  renderTunnels(); renderAll();
+};
+
+// Overview sheet
+function renderOverview() {
+  const body = document.getElementById('overviewBody');
+  body.innerHTML = '';
+  const pinnedCount = pinnedSessions().length;
+  document.getElementById('overviewSub').textContent = `${hosts.length} PCs · ${sessions.length} open · ${pinnedCount} in Bubble Set`;
+  document.getElementById('activeCountLabel').textContent = `${pinnedCount} pinned to Floating Bubble`;
+
+  hosts.forEach(h => {
+    const hs = sessions.filter(s => s.host === h.id);
+    const liveT = tunnels.filter(t => t.host === h.id && t.active).length;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-head">
+        <div class="host-name">
+          <span class="dot done"></span>
+          <span>${h.name}</span>
+          <span class="proxy-tag">${h.proxy}</span>
+        </div>
+        <div style="display:flex; gap:5px;">
+          ${liveT ? `<span class="badge green">🌐 ${liveT}</span>` : ''}
+          <button class="pill-btn on add-btn">+ Session</button>
+        </div>
+      </div>
+    `;
+    hs.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main">
+          <span class="dot ${s.status}"></span>
+          <div style="min-width:0;">
+            <div class="row-title">${s.title} <span class="badge">${s.harness}</span></div>
+            <div class="row-sub">${s.dir} · ${s.status}</div>
+          </div>
+        </div>
+        <button class="pill-btn ${s.pinned ? 'on' : ''}">${s.pinned ? '● Bubble' : '+ Bubble'}</button>
+      `;
+      row.querySelector('.row-main').onclick = () => {
+        s.pinned = true; activeId = s.id; currentView = 'terminal';
+        closeOverview(); setTopModeHighlight('mTerminal'); renderAll();
+      };
+      row.querySelector('.pill-btn').onclick = () => {
+        if (s.pinned && pinnedSessions().length === 1) return;
+        s.pinned = !s.pinned;
+        renderOverview(); renderAll();
+      };
+      card.appendChild(row);
+    });
+    card.querySelector('.add-btn').onclick = () => openHarnessModal(h.id);
+    body.appendChild(card);
+  });
+}
+function openOverview() { renderOverview(); document.getElementById('overviewSheet').classList.add('open'); setTopModeHighlight('mOverview'); }
+function closeOverview() { document.getElementById('overviewSheet').classList.remove('open'); setTopModeHighlight(currentView==='browser'?'mBrowser':'mTerminal'); }
+
+// New Session Modal
+function openHarnessModal(hostId) {
+  const h = hosts.find(x => x.id === hostId);
+  document.getElementById('modalHostTitle').textContent = `New Session on ${h.name}`;
+  const list = document.getElementById('harnessList');
+  list.innerHTML = '';
+  h.harnesses.forEach(hr => {
+    const opt = document.createElement('div');
+    opt.className = 'harness-opt' + (hr.installed ? '' : ' missing');
+    opt.innerHTML = `
+      <div>
+        <div style="font-weight:600;">${hr.name}</div>
+        <div style="font-family:var(--mono); font-size:10.5px; color:var(--muted);">${hr.cmd}</div>
+      </div>
+      <span style="font-family:var(--mono); font-size:10.5px; color:${hr.installed ? 'var(--done)' : 'var(--muted)'};">
+        ${hr.installed ? '✓ ' + hr.ver : 'not found'}
+      </span>
+    `;
+    if (hr.installed) {
+      opt.onclick = () => {
+        const id = 's' + (sessions.length + 1);
+        sessions.push({
+          id, host: h.id, title: `${hr.id}-${sessions.length + 1}`, harness: hr.id, dir: '~',
+          status: 'idle', pinned: true,
+          output: `<span class="t-cyan">${hr.cmd}</span> <span class="t-dim">started on ${h.name}</span>\nReady.<span class="cursor"></span>`
+        });
+        activeId = id; currentView = 'terminal';
+        document.getElementById('harnessModal').classList.remove('open');
+        closeOverview(); renderAll();
+      };
+    }
+    list.appendChild(opt);
+  });
+  document.getElementById('harnessModal').classList.add('open');
+}
+document.getElementById('closeModal').onclick = () => document.getElementById('harnessModal').classList.remove('open');
+
+// Android OS Bubble Stack Simulation
+function renderOsBubble() {
+  const pinned = pinnedSessions();
+  const cur = getSession(osActiveId);
+  osActiveId = cur.id;
+  const row = document.getElementById('osBubbleRow');
+  row.innerHTML = '';
+  pinned.forEach(s => {
+    const h = document.createElement('div');
+    h.className = 'os-head' + (s.id === osActiveId ? ' active' : '') + (s.status === 'blocked' ? ' blocked' : '');
+    const dotColor = s.status === 'blocked' ? 'var(--blocked)' : s.status === 'working' ? 'var(--working)' : s.status === 'done' ? 'var(--done)' : 'var(--idle)';
+    h.innerHTML = `<span>${s.harness.slice(0,3)}</span><span class="h-dot" style="background:${dotColor};"></span>`;
+    h.onclick = () => { osActiveId = s.id; renderOsBubble(); };
+    row.appendChild(h);
+  });
+  document.getElementById('osDot').className = 'dot ' + cur.status;
+  document.getElementById('osHost').textContent = cur.host;
+  document.getElementById('osTitle').textContent = cur.title;
+  document.getElementById('osHarness').textContent = cur.harness;
+  document.getElementById('osTerm').innerHTML = cur.output;
+}
+
+// Wire buttons
+document.getElementById('mTerminal').onclick = () => { closeOverview(); closeTunnels(); document.getElementById('androidSim').classList.remove('open'); currentView = 'terminal'; setTopModeHighlight('mTerminal'); renderAll(); };
+document.getElementById('mBrowser').onclick = () => { closeOverview(); closeTunnels(); document.getElementById('androidSim').classList.remove('open'); currentView = 'browser'; setTopModeHighlight('mBrowser'); renderAll(); };
+document.getElementById('mTunnels').onclick = () => { closeOverview(); document.getElementById('androidSim').classList.remove('open'); openTunnels(); };
+document.getElementById('mOverview').onclick = () => { closeTunnels(); document.getElementById('androidSim').classList.remove('open'); openOverview(); };
+document.getElementById('mAndroidBubble').onclick = () => {
+  document.getElementById('androidSim').classList.add('open');
+  document.getElementById('osExpanded').classList.remove('open');
+  document.getElementById('osCollapsedBubble').classList.remove('hidden');
+  renderOsBubble();
+};
+
+document.getElementById('btnQuickTunnels').onclick = openTunnels;
+document.getElementById('btnQuickOverview').onclick = openOverview;
+document.getElementById('closeTunnels').onclick = closeTunnels;
+document.getElementById('closeOverview').onclick = closeOverview;
+document.getElementById('goFocused').onclick = closeOverview;
+document.getElementById('brBackTerm').onclick = () => { currentView = 'terminal'; setTopModeHighlight('mTerminal'); renderAll(); };
+document.getElementById('brReload').onclick = () => {
+  const b = document.getElementById('brVer');
+  b.textContent = 'reloaded ✓';
+  setTimeout(() => b.textContent = 'live', 900);
+};
+document.getElementById('brExternal').onclick = () => {
+  document.getElementById('androidSim').classList.add('open');
+  document.getElementById('osExpanded').classList.remove('open');
+  document.getElementById('osCollapsedBubble').classList.remove('hidden');
+};
+
+document.getElementById('toggleComposer').onclick = () => document.getElementById('composerDrawer').classList.toggle('open');
+document.getElementById('closeComposer').onclick = () => document.getElementById('composerDrawer').classList.remove('open');
+document.getElementById('composerSend').onclick = () => {
+  const inp = document.getElementById('composerInput');
+  const v = inp.value.trim();
+  if (!v) return;
+  const cur = getSession(activeId);
+  cur.output = cur.output.replace('<span class="cursor"></span>', '') +
+    `\n<span class="t-green">&gt; ${v.replace(/</g,'&lt;')}</span>\n<span class="t-cyan">⠋</span> Running in ${cur.harness}...<span class="cursor"></span>`;
+  cur.status = 'working';
+  inp.value = '';
+  renderAll();
+};
+['ctrlKey','altKey'].forEach(id => document.getElementById(id).onclick = (e) => e.target.classList.toggle('sticky'));
+
+// OS Bubble interactions
+document.getElementById('closeOsSim').onclick = () => document.getElementById('androidSim').classList.remove('open');
+document.getElementById('osCollapsedBubble').onclick = () => {
+  document.getElementById('osCollapsedBubble').classList.add('hidden');
+  document.getElementById('osExpanded').classList.add('open');
+  renderOsBubble();
+};
+document.getElementById('osCollapse').onclick = () => {
+  document.getElementById('osExpanded').classList.remove('open');
+  document.getElementById('osCollapsedBubble').classList.remove('hidden');
+};
+document.getElementById('osOpenApp').onclick = () => {
+  activeId = osActiveId; currentView = 'terminal';
+  document.getElementById('androidSim').classList.remove('open');
+  setTopModeHighlight('mTerminal');
+  renderAll();
+};
+document.getElementById('osSendY').onclick = () => {
+  const s = getSession(osActiveId);
+  s.status = 'working';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">y</span>\n<span class="t-cyan">⠋</span> Running pytest...<span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('osSendN').onclick = () => {
+  const s = getSession(osActiveId);
+  s.status = 'idle';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-amber">n (denied)</span>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('osQuickPrompt').onclick = () => {
+  const s = getSession(osActiveId);
+  s.status = 'working';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">&gt; fix the padding on the dashboard card</span>\n<span class="t-cyan">⠋</span> Editing...<span class="cursor"></span>`;
+  renderAll();
+};
+
+renderAll();
+</script>
+</body>
+</html>

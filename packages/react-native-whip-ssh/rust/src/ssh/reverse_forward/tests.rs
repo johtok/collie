@@ -301,6 +301,7 @@ impl Fixture {
             agent: agent.clone(),
             lifecycle: lifecycle.clone(),
             reverse_forwards: reverse_forwards.clone(),
+            pinned_hosts: None,
             fixture_key: Some(public_key),
         };
         let mut handle = client::connect(Arc::new(client_config), address, client).await?;

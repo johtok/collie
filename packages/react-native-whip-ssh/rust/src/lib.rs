@@ -1,4 +1,5 @@
 //! Private QR-pinned bootstrap SSH connection used for WP4 pairing.
+#![recursion_limit = "256"]
 
 mod agent_sessions;
 mod agent_transcript;
@@ -103,7 +104,7 @@ pub use ssh_workflows::*;
 pub use syntax_highlighting::*;
 
 // Rust UI consumers share the existing connection runtime and host-key verifier.
-pub use ssh::{KnownHostStoreError, TrustedHostKey, set_trusted_host_keys};
+pub use ssh::TrustedHostKey;
 
 pub fn native_runtime_handle() -> Result<tokio::runtime::Handle, String> {
     Ok(runtime()?.handle().clone())
