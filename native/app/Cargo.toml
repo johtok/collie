@@ -1,5 +1,5 @@
 [package]
-name = "whip-makepad"
+name = "collie-app"
 version = "0.1.0"
 # cargo-makepad packages this manifest as a standalone workspace.
 edition = "2024"
@@ -11,7 +11,7 @@ product_name = "Collie"
 
 [dependencies]
 makepad-widgets = { git = "https://github.com/makepad/makepad", rev = "15cf31c3a0f67f762acf7c382b8322554b6415d3" }
-whip-native-terminal = { path = "../terminal" }
+collie-terminal = { path = "../terminal" }
 collie-core = { path = "../core" }
 
 [target.'cfg(target_os = "android")'.dependencies]

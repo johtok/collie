@@ -8,7 +8,7 @@ use makepad_widgets::makepad_platform::ime::{
     AutoCapitalize, AutoCorrect, SoftKeyboardConfig, TextInputConfig,
 };
 use makepad_widgets::*;
-use whip_native_terminal::{Color, Flags, NamedColor, Terminal};
+use collie_terminal::{Color, Flags, NamedColor, Terminal};
 
 use crate::ime::ImeBuffer;
 use crate::state::TermuxModifiers;

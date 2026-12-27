@@ -1056,6 +1056,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "collie-app"
+version = "0.1.0"
+dependencies = [
+ "collie-core",
+ "collie-terminal",
+ "makepad-android-state",
+ "makepad-jni-sys",
+ "makepad-widgets",
+ "russh",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "collie-core"
 version = "0.1.0"
 dependencies = [
@@ -1064,6 +1078,13 @@ dependencies = [
  "serde_json",
  "tokio",
  "whip-ssh",
+]
+
+[[package]]
+name = "collie-terminal"
+version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
 ]
 
 [[package]]
@@ -8521,27 +8542,6 @@ dependencies = [
  "home",
  "once_cell",
  "rustix 0.38.44",
-]
-
-[[package]]
-name = "whip-makepad"
-version = "0.1.0"
-dependencies = [
- "collie-core",
- "makepad-android-state",
- "makepad-jni-sys",
- "makepad-widgets",
- "russh",
- "serde_json",
- "tokio",
- "whip-native-terminal",
-]
-
-[[package]]
-name = "whip-native-terminal"
-version = "0.1.0"
-dependencies = [
- "alacritty_terminal",
 ]
 
 [[package]]

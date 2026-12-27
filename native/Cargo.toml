@@ -15,11 +15,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-[profile.dev.package.whip-makepad]
+[profile.dev.package.collie-app]
 debug = "line-tables-only"
 
 [profile.dev.package.collie-core]
 debug = "line-tables-only"
 
-[profile.dev.package.whip-native-terminal]
+[profile.dev.package.collie-terminal]
 debug = "line-tables-only"

@@ -39,7 +39,8 @@ use theme::{AppearanceMode, Palette, ThemeId, resolve_palette};
 
 app_main!(
     App,
-    font_assets: ["whip_makepad/resources/CaskaydiaMonoNerdFontMono-Regular.ttf"]
+    font_set: System,
+    font_assets: ["collie_app/resources/CaskaydiaMonoNerdFontMono-Regular.ttf"]
 );
 
 script_mod! {

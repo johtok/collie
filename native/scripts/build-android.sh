@@ -24,4 +24,4 @@ if [[ ! -f $ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake ]]; then
 fi
 
 exec cargo makepad android "${sdk[@]}" --abi=aarch64 \
-    build -p whip-makepad --locked "$@"
+    build -p collie-app --locked "$@"

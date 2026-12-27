@@ -23,9 +23,9 @@ cargo makepad android --abi=aarch64 install-toolchain --full-ndk
 ./scripts/build-android.sh
 ```
 
-If the SDK is installed separately, set `MAKEPAD_ANDROID_SDK` to its absolute path. The default output is `target/makepad-android-apk/whip_makepad/apk/collie.apk`, a debug-signed APK with application ID `org.collie.prototype`. For an explicitly selected test phone, use `adb -s SERIAL install <apk>` and open **Collie**. Do not use this prototype/signature for distribution.
+If the SDK is installed separately, set `MAKEPAD_ANDROID_SDK` to its absolute path. The default output is `target/makepad-android-apk/collie_app/apk/collie.apk`, a debug-signed APK with application ID `org.collie.prototype`. For an explicitly selected test phone, use `adb -s SERIAL install <apk>` and open **Collie**. Do not use this prototype/signature for distribution.
 
-On Linux, `cargo test --workspace --locked` runs terminal and IME tests plus loopback fixtures for direct SSH, an SSH jump host, Ed25519 login against a key-only SSH fixture, and a scripted Legacy Herdr server over authenticated SSH. `cargo run --locked -p whip-makepad` opens the app for local smoke testing, not as a Linux release target.
+On Linux, `cargo test --workspace --locked` runs terminal and IME tests plus loopback fixtures for direct SSH, an SSH jump host, Ed25519 login against a key-only SSH fixture, and a scripted Legacy Herdr server over authenticated SSH. `cargo run --locked -p collie-app` opens the app for local smoke testing, not as a Linux release target.
 
 ## Limits
 
