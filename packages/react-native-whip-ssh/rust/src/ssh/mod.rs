@@ -2886,10 +2886,21 @@ async fn open_local_forward_on(
                     if changed.is_err() || *cancel_rx.borrow() { break; }
                 },
                 accepted = listener.accept() => {
-                    let Ok((mut local, _)) = accepted else { break };
-                    let Ok(channel) = session.open_tcpip(&remote_host, remote_port, local_port).await else { continue };
+                    let Ok((mut local, _)) = accepted else {
+                        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                        continue;
+                    };
+                    let session = session.clone();
+                    let remote_host = remote_host.clone();
                     let mut tunnel_cancel = cancel_rx.clone();
                     tokio::spawn(async move {
+                        let channel = tokio::select! {
+                            _ = tunnel_cancel.changed() => return,
+                            res = session.open_tcpip(&remote_host, remote_port, local_port) => match res {
+                                Ok(ch) => ch,
+                                Err(_) => return,
+                            },
+                        };
                         let mut remote = channel.into_stream();
                         tokio::select! {
                             _ = tunnel_cancel.changed() => {},
