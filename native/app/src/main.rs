@@ -2251,13 +2251,7 @@ impl MatchEvent for App {
                 if let Some(&idx) = filtered.get(slot)
                     && idx < self.sessions.len()
                 {
-                    self.active_session_idx = idx;
-                    self.sessions[idx].pinned = true;
-                    let sid = self.sessions[idx].id.clone();
-                    self.manual_pins.insert(sid, true);
-                    self.activate_selected_shell(cx);
-                    self.sync_home_and_scrubber(cx);
-                    self.set_screen(cx, Screen::Terminal);
+                    self.open_session_at(cx, idx);
                 }
                 return;
             }
@@ -3585,14 +3579,33 @@ impl App {
     }
 
     fn begin_session_swipe(&mut self, cx: &Cx, abs: DVec2) {
-        let filtered = self.home_filtered_session_indices();
         self.swipe_session_idx = None;
-        for (slot, row_id) in Self::session_row_ids().iter().enumerate() {
+        if self.pending_close_session_idx.is_some() || self.harness_picker_open {
+            return;
+        }
+        let filtered = self.home_filtered_session_indices();
+        let row_ids = Self::session_row_ids();
+        let pin_ids: [&[LiveId]; 10] = [
+            ids!(sess_0.inner.pin_btn),
+            ids!(sess_1.inner.pin_btn),
+            ids!(sess_2.inner.pin_btn),
+            ids!(sess_3.inner.pin_btn),
+            ids!(sess_4.inner.pin_btn),
+            ids!(sess_5.inner.pin_btn),
+            ids!(sess_6.inner.pin_btn),
+            ids!(sess_7.inner.pin_btn),
+            ids!(sess_8.inner.pin_btn),
+            ids!(sess_9.inner.pin_btn),
+        ];
+        for (slot, row_id) in row_ids.iter().enumerate() {
             let Some(&idx) = filtered.get(slot) else {
                 break;
             };
             let rect = self.ui.view(cx, row_id).area().rect(cx);
             if rect.contains(abs) {
+                if self.ui.button(cx, pin_ids[slot]).area().rect(cx).contains(abs) {
+                    return;
+                }
                 self.swipe_session_idx = Some(idx);
                 self.swipe_start = abs;
                 break;
@@ -3608,7 +3621,26 @@ impl App {
         let dy = abs.y - self.swipe_start.y;
         if dx < -64.0 && dx.abs() > dy.abs() * 1.4 {
             self.request_close_session(cx, idx);
+        } else if dx.abs() < 12.0 && dy.abs() < 12.0 && idx < self.sessions.len() {
+            // Single-tap anywhere on a session row (outside pin_btn) opens it immediately.
+            self.open_session_at(cx, idx);
         }
+    }
+
+    fn open_session_at(&mut self, cx: &mut Cx, idx: usize) {
+        if idx >= self.sessions.len() {
+            return;
+        }
+        self.active_session_idx = idx;
+        self.sessions[idx].pinned = true;
+        let sid = self.sessions[idx].id.clone();
+        self.manual_pins.insert(sid, true);
+        self.harness_picker_open = false;
+        self.activate_selected_shell(cx);
+        self.sync_harness_picker(cx);
+        self.sync_home_and_scrubber(cx);
+        self.sync_top_bar(cx);
+        self.set_screen(cx, Screen::Terminal);
     }
 
     fn request_close_session(&mut self, cx: &mut Cx, idx: usize) {
@@ -3628,8 +3660,9 @@ impl App {
         if idx >= self.sessions.len() {
             return;
         }
+        let was_active = idx == self.active_session_idx;
         let item = self.sessions.remove(idx);
-        self.manual_pins.remove(&item.id);
+        self.manual_pins.insert(item.id.clone(), false);
         if let Some(mut term) = self
             .ui
             .widget(cx, ids!(terminal))
@@ -3646,6 +3679,12 @@ impl App {
         }
         self.set_status(cx, Some(&format!("Closed \"{}\".", item.title)));
         self.sync_home_and_scrubber(cx);
+        self.sync_top_bar(cx);
+        self.persist_state(cx);
+        if was_active && self.screen == Some(Screen::Terminal) {
+            cx.hide_text_ime();
+            self.set_screen(cx, Screen::Home);
+        }
     }
 
     fn sync_close_confirm_card(&self, cx: &mut Cx) {
