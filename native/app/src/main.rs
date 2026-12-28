@@ -427,8 +427,8 @@ script_mod! {
                             btn_new_session := CollieIconBtn{ visible: false text: "\u{f067}" }
                             btn_tunnels := CollieIconBtn{ visible: false text: "\u{f0ac}" }
                             btn_bubble := CollieIconBtn{ visible: false text: "\u{f075}" }
-                            btn_keys := CollieIconBtn{ text: "\u{f084}" }
-                            btn_replies := CollieIconBtn{ text: "\u{f0e7}" }
+                            btn_keys := CollieIconBtn{ visible: false text: "\u{f084}" }
+                            btn_replies := CollieIconBtn{ visible: false text: "\u{f0e7}" }
                             btn_themes := CollieIconBtn{ text: "\u{f013}" }
                             btn_add_pc := ColliePrimaryBtn{ text: "\u{f067} pc" }
                             btn_disconnect := CollieIconBtn{ visible: false text: "\u{f00d}" }
@@ -1162,6 +1162,17 @@ script_mod! {
                                 padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
                                 spacing: 8
                                 CollieMuted{ text: "SETTINGS" }
+                                View{
+                                    flow: Right width: Fill height: Fit spacing: 6
+                                    settings_keys_btn := CollieBtn{
+                                        width: Fill
+                                        text: "\u{f084}  Key Vault"
+                                    }
+                                    settings_replies_btn := CollieBtn{
+                                        width: Fill
+                                        text: "\u{f0e7}  Quick Replies"
+                                    }
+                                }
                                 settings_confirm_close_toggle := CollieToggle{
                                     text: "\u{f205}  Confirm before closing sessions"
                                 }
@@ -1171,7 +1182,7 @@ script_mod! {
                                 }
                                 CollieMuted{
                                     width: Fill
-                                    text: "Swipe left on any session row on Home to close it. Unrestricted battery helps keep background SSH & tunnels active."
+                                    text: "Swipe left to close, right to pin/unpin. Unrestricted battery helps keep background SSH & tunnels active."
                                 }
                             }
                         }
@@ -2375,6 +2386,17 @@ impl MatchEvent for App {
             self.confirm_close_session = !self.confirm_close_session;
             self.persist_state(cx);
             self.sync_settings_toggles(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(settings_keys_btn)).clicked(actions) {
+            self.sync_key_vault_ui(cx);
+            self.navigate_to(cx, Screen::Keys);
+            return;
+        }
+        if self.ui.button(cx, ids!(settings_replies_btn)).clicked(actions) {
+            self.editing_qr_idx = None;
+            self.sync_quick_reply_widgets(cx);
+            self.navigate_to(cx, Screen::QuickReplies);
             return;
         }
         if self.ui.button(cx, ids!(battery_opt_btn)).clicked(actions) {
@@ -3703,6 +3725,17 @@ impl App {
         let dy = abs.y - self.swipe_start.y;
         if dx < -64.0 && dx.abs() > dy.abs() * 1.4 {
             self.request_close_session(cx, idx);
+        } else if dx > 64.0 && dx.abs() > dy.abs() * 1.4 && idx < self.sessions.len() {
+            // Swipe right to toggle pin / unpin.
+            self.sessions[idx].pinned = !self.sessions[idx].pinned;
+            let sid = self.sessions[idx].id.clone();
+            let val = self.sessions[idx].pinned;
+            self.manual_pins.insert(sid, val);
+            self.set_status(
+                cx,
+                Some(if val { "Pinned." } else { "Unpinned." }),
+            );
+            self.sync_home_and_scrubber(cx);
         } else if dx.abs() < 12.0 && dy.abs() < 12.0 && idx < self.sessions.len() {
             // Single-tap anywhere on a session row (outside pin_btn) opens it immediately.
             self.open_session_at(cx, idx);
@@ -3970,8 +4003,8 @@ impl App {
             .set_visible(cx, is_home);
         self.ui
             .button(cx, ids!(btn_replies))
-            .set_visible(cx, is_home);
-        self.ui.button(cx, ids!(btn_keys)).set_visible(cx, is_home);
+            .set_visible(cx, false);
+        self.ui.button(cx, ids!(btn_keys)).set_visible(cx, false);
         self.ui
             .button(cx, ids!(btn_add_pc))
             .set_visible(cx, is_home);
