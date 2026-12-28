@@ -1176,6 +1176,9 @@ script_mod! {
                                 settings_confirm_close_toggle := CollieToggle{
                                     text: "\u{f205}  Confirm before closing sessions"
                                 }
+                                settings_keep_screen_on_toggle := CollieToggle{
+                                    text: "\u{f204}  Keep screen on in terminal"
+                                }
                                 battery_opt_btn := CollieBtn{
                                     width: Fill
                                     text: "\u{f240}  Battery settings (Unrestricted)"
@@ -1341,6 +1344,8 @@ struct App {
     form_qr_autosend: bool,
     #[rust]
     confirm_close_session: bool,
+    #[rust]
+    keep_screen_on: bool,
     #[rust]
     undo_close: Option<(usize, SessionItem)>,
     #[rust]
@@ -2399,6 +2404,16 @@ impl MatchEvent for App {
             self.navigate_to(cx, Screen::QuickReplies);
             return;
         }
+        if self
+            .ui
+            .button(cx, ids!(settings_keep_screen_on_toggle))
+            .clicked(actions)
+        {
+            self.keep_screen_on = !self.keep_screen_on;
+            self.persist_state(cx);
+            self.sync_settings_toggles(cx);
+            return;
+        }
         if self.ui.button(cx, ids!(battery_opt_btn)).clicked(actions) {
             match android_bubbles::open_battery_settings() {
                 Ok(()) => self.set_status(cx, Some("Opening battery settings…")),
@@ -2788,6 +2803,7 @@ impl App {
                 let last_session_id = store.last_session_id.clone();
                 let restore_tunnels = store.active_tunnel_targets.clone();
                 self.confirm_close_session = store.confirm_close_session;
+                self.keep_screen_on = store.keep_screen_on;
 
                 if let Some(idx) = self.active_pc_idx {
                     let pc = self.saved_pcs[idx].clone();
@@ -2903,6 +2919,7 @@ impl App {
             last_session_id,
             active_tunnel_targets,
             confirm_close_session: self.confirm_close_session,
+            keep_screen_on: self.keep_screen_on,
         };
         if let Err(err) = store.save_to_dir(&dir) {
             self.set_status(cx, Some(&err));
@@ -3840,6 +3857,14 @@ impl App {
         self.ui
             .button(cx, ids!(settings_confirm_close_toggle))
             .set_text(cx, &format!("{icon}  Confirm before closing sessions"));
+        let keep_icon = if self.keep_screen_on {
+            "\u{f205}"
+        } else {
+            "\u{f204}"
+        };
+        self.ui
+            .button(cx, ids!(settings_keep_screen_on_toggle))
+            .set_text(cx, &format!("{keep_icon}  Keep screen on in terminal"));
     }
 
     fn sync_form_toggles(&self, cx: &mut Cx) {
@@ -4276,7 +4301,8 @@ impl App {
         let pal = self.current_palette();
         let has_pcs = !self.saved_pcs.is_empty();
         self.ui.view(cx, ids!(empty_card)).set_visible(cx, !has_pcs);
-        self.ui.view(cx, ids!(home_footer)).set_visible(cx, has_pcs);
+        // Show "import json" on Home only when 0 PCs; otherwise it lives inside "+ pc".
+        self.ui.view(cx, ids!(home_footer)).set_visible(cx, false);
 
         let ssh_status = self
             .ui
