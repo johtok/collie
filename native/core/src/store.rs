@@ -141,6 +141,8 @@ pub struct CollieStore {
     pub collapsed_parents: Vec<String>,
     #[serde(default)]
     pub seen_tutorial: bool,
+    #[serde(default)]
+    pub left_handed: bool,
 }
 
 impl Default for CollieStore {
@@ -168,6 +170,7 @@ impl Default for CollieStore {
             pinned_order: Vec::new(),
             collapsed_parents: Vec::new(),
             seen_tutorial: false,
+            left_handed: false,
         }
     }
 }
@@ -327,6 +330,7 @@ mod tests {
             pinned_order: vec!["herdr:pane-1".into(), "herdr:pane-2".into()],
             collapsed_parents: vec!["herdr:pane-1".into()],
             seen_tutorial: true,
+            left_handed: true,
         };
 
         store.save_to_dir(&dir).unwrap();

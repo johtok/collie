@@ -691,6 +691,34 @@ script_mod! {
                             padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
                             spacing: 10
 
+                            // First-run welcome / handedness card (replayable from Settings)
+                            tutorial_card := CollieCard{
+                                visible: false
+                                padding: Inset{top: 12 bottom: 12 left: 12 right: 12}
+                                spacing: 8
+                                CollieLabel{
+                                    width: Fill
+                                    text: "Welcome to Collie — pick your thumb edge"
+                                }
+                                CollieMuted{
+                                    width: Fill
+                                    text: "Choose which side holds the session scrubber. You can switch anytime in Settings. Tip: swipe left to close, swipe right to pin, hold a row to rename."
+                                }
+                                View{
+                                    flow: Right width: Fill height: Fit spacing: 8
+                                    tutorial_left_btn := CollieBtn{
+                                        width: Fill
+                                        height: 40.0
+                                        text: "Left-handed (left)"
+                                    }
+                                    tutorial_right_btn := ColliePrimaryBtn{
+                                        width: Fill
+                                        height: 40.0
+                                        text: "Right-handed (right)"
+                                    }
+                                }
+                            }
+
                             // Empty / onboarding card when no PC configured yet
                             empty_card := CollieCard{
                                 padding: Inset{top: 14 bottom: 14 left: 12 right: 12}
@@ -874,6 +902,7 @@ script_mod! {
                                 flow: Overlay width: Fill height: Fill
                                 View{
                                     flow: Right width: Fill height: Fill
+                                    scrubber_left := EdgeScrubber{ visible: false }
                                     terminal := TerminalView{}
                                     scrubber := EdgeScrubber{}
                                 }
@@ -1306,6 +1335,13 @@ script_mod! {
                                 settings_keep_screen_on_toggle := CollieToggle{
                                     text: "\u{f204}  Keep screen on in terminal"
                                 }
+                                settings_left_handed_toggle := CollieToggle{
+                                    text: "\u{f204}  Left-handed mode (scrubber on left)"
+                                }
+                                settings_tutorial_btn := CollieBtn{
+                                    width: Fill
+                                    text: "\u{f059}  Handedness & welcome guide"
+                                }
                                 battery_opt_btn := CollieBtn{
                                     width: Fill
                                     text: "\u{f240}  Battery settings (Unrestricted)"
@@ -1561,6 +1597,8 @@ struct App {
     collapsed_parents: Vec<String>,
     #[rust]
     seen_tutorial: bool,
+    #[rust]
+    left_handed: bool,
     #[rust]
     undo_close: Option<(usize, SessionItem)>,
     #[rust]
@@ -2902,9 +2940,64 @@ impl MatchEvent for App {
             return;
         }
 
-        // Edge Scrubber interaction
+        // First-run welcome / handedness card actions
+        if self.ui.button(cx, ids!(tutorial_left_btn)).clicked(actions) {
+            self.left_handed = true;
+            self.seen_tutorial = true;
+            self.ui.view(cx, ids!(tutorial_card)).set_visible(cx, false);
+            self.persist_state(cx);
+            self.sync_settings_toggles(cx);
+            self.sync_home_and_scrubber(cx);
+            self.set_status(cx, Some("Left-handed mode enabled (scrubber on left)."));
+            return;
+        }
+        if self.ui.button(cx, ids!(tutorial_right_btn)).clicked(actions) {
+            self.left_handed = false;
+            self.seen_tutorial = true;
+            self.ui.view(cx, ids!(tutorial_card)).set_visible(cx, false);
+            self.persist_state(cx);
+            self.sync_settings_toggles(cx);
+            self.sync_home_and_scrubber(cx);
+            self.set_status(cx, Some("Right-handed mode enabled (scrubber on right)."));
+            return;
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_left_handed_toggle))
+            .clicked(actions)
+        {
+            self.left_handed = !self.left_handed;
+            self.persist_state(cx);
+            self.sync_settings_toggles(cx);
+            self.sync_home_and_scrubber(cx);
+            self.set_status(
+                cx,
+                Some(if self.left_handed {
+                    "Left-handed mode enabled (scrubber on left)."
+                } else {
+                    "Right-handed mode enabled (scrubber on right)."
+                }),
+            );
+            return;
+        }
+        if self
+            .ui
+            .button(cx, ids!(settings_tutorial_btn))
+            .clicked(actions)
+        {
+            self.seen_tutorial = false;
+            self.ui.view(cx, ids!(tutorial_card)).set_visible(cx, true);
+            self.go_home(cx);
+            return;
+        }
+
+        // Edge Scrubber interaction (active on whichever side matches `left_handed`)
         let scrubber_uid = self.ui.widget(cx, ids!(scrubber)).widget_uid();
-        if let Some(action) = actions.find_widget_action(scrubber_uid) {
+        let scrubber_left_uid = self.ui.widget(cx, ids!(scrubber_left)).widget_uid();
+        if let Some(action) = actions
+            .find_widget_action(scrubber_uid)
+            .or_else(|| actions.find_widget_action(scrubber_left_uid))
+        {
             match action.cast() {
                 EdgeScrubberAction::Scrub {
                     index,
@@ -3364,6 +3457,7 @@ impl App {
                 self.pinned_order = store.pinned_order;
                 self.collapsed_parents = store.collapsed_parents;
                 self.seen_tutorial = store.seen_tutorial;
+                self.left_handed = store.left_handed;
 
                 if let Some(idx) = self.active_pc_idx {
                     let pc = self.saved_pcs[idx].clone();
@@ -3471,6 +3565,7 @@ impl App {
             pinned_order: self.pinned_order.clone(),
             collapsed_parents: self.collapsed_parents.clone(),
             seen_tutorial: self.seen_tutorial,
+            left_handed: self.left_handed,
         };
         if let Err(err) = store.save_to_dir(&dir) {
             self.set_status(cx, Some(&err));
@@ -4647,6 +4742,14 @@ impl App {
         self.ui
             .button(cx, ids!(settings_keep_screen_on_toggle))
             .set_text(cx, &format!("{keep_icon}  Keep screen on in terminal"));
+        let lh_icon = if self.left_handed {
+            "\u{f205}"
+        } else {
+            "\u{f204}"
+        };
+        self.ui
+            .button(cx, ids!(settings_left_handed_toggle))
+            .set_text(cx, &format!("{lh_icon}  Left-handed mode (scrubber on left)"));
     }
 
     fn sync_form_toggles(&self, cx: &mut Cx) {
@@ -5629,10 +5732,19 @@ impl App {
             .iter()
             .map(|(_, _, _, host, title)| short_scrubber_label(title, host))
             .collect();
+        self.ui
+            .view(cx, ids!(tutorial_card))
+            .set_visible(cx, !self.seen_tutorial);
         let scrubber_w = self.ui.widget(cx, ids!(scrubber));
-        scrubber_w.set_visible(cx, !statuses.is_empty());
+        let scrubber_left_w = self.ui.widget(cx, ids!(scrubber_left));
+        let show_scrubber = !statuses.is_empty();
+        scrubber_w.set_visible(cx, show_scrubber && !self.left_handed);
+        scrubber_left_w.set_visible(cx, show_scrubber && self.left_handed);
         if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
-            scrubber.set_state(cx, statuses, labels, active_pinned, pal);
+            scrubber.set_state(cx, statuses.clone(), labels.clone(), active_pinned, pal);
+        }
+        if let Some(mut scrubber_l) = scrubber_left_w.borrow_mut::<EdgeScrubber>() {
+            scrubber_l.set_state(cx, statuses, labels, active_pinned, pal);
         }
         if let Some(mut joy) = self
             .ui
