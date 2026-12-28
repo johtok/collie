@@ -92,6 +92,55 @@ impl Terminal {
         self.term.scroll_display(Scroll::Delta(lines));
     }
 
+    /// Handle vertical scroll (`lines > 0` = scroll up toward older content,
+    /// `lines < 0` = scroll down toward newer content).
+    /// - When mouse reporting is active (`pi`, `opencode`, `tmux`, `vim`), returns
+    ///   encoded wheel events to send to the PTY.
+    /// - When in alternate screen without mouse reporting, returns up/down cursor keys
+    ///   so TUIs and pagers scroll naturally.
+    /// - Otherwise scrolls the local scrollback buffer and returns `None`.
+    pub fn scroll_or_encode(&mut self, lines: i32, col: usize, row: usize) -> Option<Vec<u8>> {
+        if lines == 0 {
+            return None;
+        }
+        let mode = *self.term.mode();
+        let count = lines.unsigned_abs().min(30) as usize;
+        if mode.intersects(TermMode::MOUSE_REPORT_CLICK | TermMode::MOUSE_MOTION | TermMode::MOUSE_DRAG) {
+            let btn = if lines > 0 { 64u8 } else { 65u8 };
+            let c = col.clamp(1, self.size.cols.max(1));
+            let r = row.clamp(1, self.size.rows.max(1));
+            let mut out = Vec::new();
+            if mode.contains(TermMode::SGR_MOUSE) {
+                let seq = format!("\x1b[<{btn};{c};{r}M");
+                for _ in 0..count {
+                    out.extend_from_slice(seq.as_bytes());
+                }
+            } else {
+                let cb = 32u8 + btn;
+                let cx = 32u8.saturating_add(c.min(223) as u8);
+                let cy = 32u8.saturating_add(r.min(223) as u8);
+                for _ in 0..count {
+                    out.extend_from_slice(&[0x1b, b'[', b'M', cb, cx, cy]);
+                }
+            }
+            return Some(out);
+        }
+        if mode.contains(TermMode::ALT_SCREEN) {
+            let key = if lines > 0 {
+                self.cursor_key(b'A')
+            } else {
+                self.cursor_key(b'B')
+            };
+            let mut out = Vec::with_capacity(key.len() * count);
+            for _ in 0..count {
+                out.extend_from_slice(key);
+            }
+            return Some(out);
+        }
+        self.term.scroll_display(Scroll::Delta(lines));
+        None
+    }
+
     pub fn display_offset(&self) -> usize {
         self.term.grid().display_offset()
     }
@@ -177,6 +226,29 @@ mod tests {
         assert_eq!(first.ch, '界');
         assert!(first.flags.contains(Flags::WIDE_CHAR));
         assert!(matches!(first.fg, Color::Spec(rgb) if (rgb.r, rgb.g, rgb.b) == (10, 20, 30)));
+    }
+
+    #[test]
+    fn encodes_scroll_for_sgr_mouse_and_alt_screen() {
+        let mut term = Terminal::default();
+        // Normal screen scrolls local buffer directly.
+        assert!(term.scroll_or_encode(3, 5, 3).is_none());
+
+        // Alternate screen without mouse reporting emits arrow keys.
+        term.feed(b"\x1b[?1049h");
+        assert_eq!(term.scroll_or_encode(2, 5, 3).as_deref(), Some(&b"\x1b[A\x1b[A"[..]));
+        assert_eq!(term.scroll_or_encode(-1, 5, 3).as_deref(), Some(&b"\x1b[B"[..]));
+
+        // SGR mouse reporting (pi, opencode, vim, tmux) emits wheel events.
+        term.feed(b"\x1b[?1000h\x1b[?1006h");
+        assert_eq!(
+            term.scroll_or_encode(1, 5, 3).as_deref(),
+            Some(&b"\x1b[<64;5;3M"[..])
+        );
+        assert_eq!(
+            term.scroll_or_encode(-2, 5, 3).as_deref(),
+            Some(&b"\x1b[<65;5;3M\x1b[<65;5;3M"[..])
+        );
     }
 
     #[test]

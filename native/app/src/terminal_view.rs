@@ -379,8 +379,7 @@ impl Widget for TerminalView {
                         cx.stop_timer(self.cursor_hold_timer);
                         self.cursor_drag_pos = None;
                         *y += f64::from(lines) * cell_h;
-                        self.active_terminal_mut().scroll(lines);
-                        self.background.redraw(cx);
+                        self.scroll_active(cx, lines, e.abs);
                     }
                 }
             }
@@ -419,9 +418,8 @@ impl Widget for TerminalView {
             }
             Hit::FingerScroll(e) => {
                 let lines = (e.scroll.y / cell_h).abs().ceil() as i32;
-                self.active_terminal_mut()
-                    .scroll(if e.scroll.y < 0.0 { lines } else { -lines });
-                self.background.redraw(cx);
+                let delta = if e.scroll.y < 0.0 { lines } else { -lines };
+                self.scroll_active(cx, delta, e.abs);
             }
             Hit::TextInput(e) if e.full_state_sync.is_some() => {
                 let Some(state) = e.full_state_sync else {
@@ -624,6 +622,25 @@ impl TerminalView {
             }
         }
         find_link_at_cell(&grid, row, col)
+    }
+
+    fn scroll_active(&mut self, cx: &mut Cx, lines: i32, abs: Vec2d) {
+        let rect = self.area.rect(cx);
+        let cell_h = cell_height_for(self.current_font_size());
+        let cell_w = if self.last_cell_w > 0.0 {
+            self.last_cell_w
+        } else {
+            self.current_font_size() * 0.60
+        };
+        let col = (((abs.x - (rect.pos.x + PAD)) / cell_w).floor() as i32 + 1)
+            .clamp(1, self.geometry.cols.max(1) as i32) as usize;
+        let row = (((abs.y - (rect.pos.y + PAD)) / cell_h).floor() as i32 + 1)
+            .clamp(1, self.geometry.rows.max(1) as i32) as usize;
+        if let Some(bytes) = self.active_terminal_mut().scroll_or_encode(lines, col, row) {
+            self.send_input(bytes);
+        } else {
+            self.background.redraw(cx);
+        }
     }
 
     pub fn shell_id(&self) -> &str {
