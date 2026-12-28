@@ -1361,6 +1361,34 @@ struct HostConnection {
     active_session_idx: usize,
 }
 
+/// Merge a fresh Herdr snapshot into an existing host's session list while preserving
+/// live non-Herdr SSH shells, manual pin overrides, and closed-session tombstones.
+fn merge_herdr_snapshot(
+    host_label: &str,
+    ssh_status: Status,
+    herdr_enabled: bool,
+    snap: collie_core::HostStateSnapshot,
+    current_sessions: &[SessionItem],
+    manual_pins: &HashMap<String, bool>,
+    closed_session_ids: &HashSet<String>,
+) -> (Vec<SessionItem>, Vec<HerdrSpaceItem>, String) {
+    let extra_live: Vec<SessionItem> = current_sessions
+        .iter()
+        .filter(|s| s.is_live_ssh && s.id != DEFAULT_SHELL_ID)
+        .cloned()
+        .collect();
+    let (mut items, spaces, summary) =
+        build_session_items(host_label, ssh_status, herdr_enabled, Some(snap));
+    items.extend(extra_live);
+    for item in &mut items {
+        if let Some(&pin_override) = manual_pins.get(&item.id) {
+            item.pinned = pin_override;
+        }
+    }
+    items.retain(|item| !closed_session_ids.contains(&item.id));
+    (items, spaces, summary)
+}
+
 #[derive(Script, ScriptHook)]
 struct App {
     #[live]
@@ -3685,6 +3713,14 @@ impl App {
         true
     }
 
+    fn active_host_label(&self) -> &str {
+        if self.configured_host.is_empty() {
+            "host"
+        } else {
+            self.configured_host.as_str()
+        }
+    }
+
     fn poll_parked_hosts(&mut self) -> bool {
         let mut dead = Vec::new();
         let mut changed = false;
@@ -3707,26 +3743,15 @@ impl App {
                 }
             }
             if conn.session.take_herdr_change() {
-                let snap = conn.session.herdr_state();
-                let extra_live: Vec<SessionItem> = conn
-                    .sessions
-                    .iter()
-                    .filter(|s| s.is_live_ssh && s.id != DEFAULT_SHELL_ID)
-                    .cloned()
-                    .collect();
-                let (mut items, spaces, summary) = build_session_items(
+                let (items, spaces, summary) = merge_herdr_snapshot(
                     &conn.configured_host,
                     status,
                     conn.herdr_enabled,
-                    Some(snap),
+                    conn.session.herdr_state(),
+                    &conn.sessions,
+                    &conn.manual_pins,
+                    &conn.closed_session_ids,
                 );
-                items.extend(extra_live);
-                for item in &mut items {
-                    if let Some(&pin_override) = conn.manual_pins.get(&item.id) {
-                        item.pinned = pin_override;
-                    }
-                }
-                items.retain(|item| !conn.closed_session_ids.contains(&item.id));
                 conn.sessions = items;
                 conn.herdr_spaces = spaces;
                 conn.herdr_summary = summary;
@@ -5180,6 +5205,14 @@ impl App {
             ),
         ];
 
+        let disc_btns: [IdPath; 6] = [
+            ids!(pc_0.head.disconnect_btn),
+            ids!(pc_1.head.disconnect_btn),
+            ids!(pc_2.head.disconnect_btn),
+            ids!(pc_3.head.disconnect_btn),
+            ids!(pc_4.head.disconnect_btn),
+            ids!(pc_5.head.disconnect_btn),
+        ];
         for (idx, (card_id, head_id, dot_id, name_id, route_id, sub_id, edit_id, conn_id)) in
             pc_cards.iter().enumerate()
         {
@@ -5191,14 +5224,6 @@ impl App {
                 } else {
                     self.parked_hosts.get(&idx).map(|c| c.session.status())
                 };
-                let disc_btns: [&[LiveId]; 6] = [
-                    ids!(pc_0.head.disconnect_btn),
-                    ids!(pc_1.head.disconnect_btn),
-                    ids!(pc_2.head.disconnect_btn),
-                    ids!(pc_3.head.disconnect_btn),
-                    ids!(pc_4.head.disconnect_btn),
-                    ids!(pc_5.head.disconnect_btn),
-                ];
                 let is_live = matches!(
                     pc_status,
                     Some(Status::Ready | Status::Connecting | Status::Reconnecting)
@@ -7081,25 +7106,15 @@ impl App {
                 .sessions
                 .get(self.active_session_idx)
                 .map(|s| s.id.clone());
-            let extra_live: Vec<SessionItem> = self
-                .sessions
-                .iter()
-                .filter(|s| s.is_live_ssh && s.id != DEFAULT_SHELL_ID)
-                .cloned()
-                .collect();
-            let (mut items, spaces, summary) = build_session_items(
+            let (items, spaces, summary) = merge_herdr_snapshot(
                 &self.configured_host,
                 status_now.unwrap_or(Status::Ready),
                 self.herdr_enabled,
-                Some(snap),
+                snap,
+                &self.sessions,
+                &self.manual_pins,
+                &self.closed_session_ids,
             );
-            items.extend(extra_live);
-            for item in &mut items {
-                if let Some(&pin_override) = self.manual_pins.get(&item.id) {
-                    item.pinned = pin_override;
-                }
-            }
-            items.retain(|item| !self.closed_session_ids.contains(&item.id));
 
             // Fire real Android notifications on Blocked / Done transitions only in background.
             if self.herdr_seen_first_snapshot && !self.app_in_foreground {
@@ -7210,11 +7225,7 @@ impl App {
                     self.sync_home_and_scrubber(cx);
                 }
                 self.sync_top_bar(cx);
-                let host = if self.configured_host.is_empty() {
-                    "host"
-                } else {
-                    self.configured_host.as_str()
-                };
+                let host = self.active_host_label();
                 let msg = match err_detail {
                     Some(err) if !err.is_empty() => {
                         format!("Connection dropped ({host}) — {err} · retry {attempt}")
@@ -7242,11 +7253,7 @@ impl App {
                     let _ = android_bubbles::ensure_notification_permission();
                 }
                 if first_ready {
-                    let host = if self.configured_host.is_empty() {
-                        "host"
-                    } else {
-                        self.configured_host.as_str()
-                    };
+                    let host = self.active_host_label();
                     if was_reconnecting {
                         self.set_status(cx, Some(&format!("Reconnected to {host}.")));
                     } else {
