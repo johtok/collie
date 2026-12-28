@@ -615,8 +615,9 @@ script_mod! {
                                     bs_5 := CollieFilterChip{ visible: false text: "" }
                                 }
                                 // Active windows / Herdr sessions list (Pinned or Spaces tab)
-                                browser_windows_panel := View{
-                                    flow: Down width: Fill height: Fit spacing: 5
+                                browser_windows_panel := ScrollYView{
+                                    width: Fill height: 240.0
+                                    flow: Down spacing: 5
                                     bw_0 := CollieToggle{ visible: false text: "" }
                                     bw_1 := CollieToggle{ visible: false text: "" }
                                     bw_2 := CollieToggle{ visible: false text: "" }
@@ -658,10 +659,11 @@ script_mod! {
                                     tun_4 := TunnelRow{}
                                     tun_5 := TunnelRow{}
                                 }
-                                // Launch New Harness panel (New tab)
-                                browser_new_panel := View{
+                                // Launch New Harness panel (New tab) — scrollable so all harnesses are reachable
+                                browser_new_panel := ScrollYView{
                                     visible: false
-                                    flow: Down width: Fill height: Fit spacing: 6
+                                    width: Fill height: 240.0
+                                    flow: Down spacing: 6
                                     harness_dir_input := CollieInput{
                                         width: Fill
                                         empty_text: "working dir (optional, e.g. ~/git/app)"
@@ -6613,10 +6615,14 @@ impl App {
                 } else {
                     self.configured_host.clone()
                 };
-                let workspace = if workdir_clean.is_empty() {
-                    "~".into()
+                let (workspace, workspace_id) = if workdir_clean.is_empty() {
+                    if let Some(cur) = self.sessions.get(self.active_session_idx) {
+                        (cur.workspace.clone(), cur.workspace_id.clone())
+                    } else {
+                        ("~".into(), None)
+                    }
                 } else {
-                    workdir_clean
+                    (workdir_clean, None)
                 };
                 self.sessions.push(SessionItem {
                     id: terminal_id,
@@ -6624,7 +6630,7 @@ impl App {
                     title,
                     harness: harness.id.into(),
                     workspace,
-                    workspace_id: None,
+                    workspace_id,
                     herdr_terminal_id: None,
                     status: SessionStatus::Working,
                     is_live_ssh: true,
