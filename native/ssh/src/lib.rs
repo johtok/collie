@@ -51,6 +51,7 @@ pub struct HostRuntime {
     trusted_hosts: Mutex<Vec<TrustedHostKey>>,
     session: AsyncMutex<Option<SharedSession>>,
     jump_session: AsyncMutex<Option<SharedSession>>,
+    events_task: Mutex<Option<tokio::task::JoinHandle<()>>>,
     shells: ShellMap,
     forwards: ForwardMap,
     state: Mutex<HostStateSnapshot>,
@@ -67,6 +68,7 @@ pub fn create_native_host_runtime(
         trusted_hosts: Mutex::new(trusted_hosts),
         session: AsyncMutex::new(None),
         jump_session: AsyncMutex::new(None),
+        events_task: Mutex::new(None),
         shells: Arc::new(Mutex::new(HashMap::new())),
         forwards: Arc::new(Mutex::new(HashMap::new())),
         state: Mutex::new(HostStateSnapshot::default()),
@@ -148,11 +150,51 @@ impl HostRuntime {
             });
         }
 
-        // Discover herdr-core (or legacy herdr) sessions immediately, and poll in background.
+        // Discover herdr-core (or legacy herdr) sessions immediately, then stream live events.
         if self.config.herdr_enabled {
             let _ = self.refresh_herdr_state(&shared).await;
+            self.start_herdr_events_watcher(shared.clone());
         }
         Ok(())
+    }
+
+    /// Maintain a single persistent `herdr-core events --json` SSH channel so session
+    /// and Edge Scrubber updates trigger immediately (< 20ms) instead of waiting for 5s polling.
+    fn start_herdr_events_watcher(&self, session: SharedSession) {
+        if let Some(old) = self.events_task.lock().unwrap().take() {
+            old.abort();
+        }
+        let runtime_id = self.runtime_id();
+        let sink = self.sink.clone();
+        let task = tokio::spawn(async move {
+            let mut channel = {
+                let guard = session.lock().await;
+                match guard.channel_open_session().await {
+                    Ok(ch) => ch,
+                    Err(_) => return,
+                }
+            };
+            if channel.exec(true, herdr::HERDR_EVENTS_CMD).await.is_err() {
+                return;
+            }
+            let mut last_notify = tokio::time::Instant::now() - Duration::from_secs(1);
+            while let Some(msg) = channel.wait().await {
+                match msg {
+                    ChannelMsg::Data { data } if data.contains(&b'\n') => {
+                        if last_notify.elapsed() >= Duration::from_millis(120) {
+                            last_notify = tokio::time::Instant::now();
+                            sink.event(HostRuntimeEvent::HostStateChanged {
+                                runtime_id: runtime_id.clone(),
+                                state: HostStateSnapshot::default(),
+                            });
+                        }
+                    }
+                    ChannelMsg::Eof | ChannelMsg::ExitStatus { .. } => break,
+                    _ => {}
+                }
+            }
+        });
+        *self.events_task.lock().unwrap() = Some(task);
     }
 
     pub async fn refresh_herdr_now(&self) {
@@ -251,6 +293,9 @@ impl HostRuntime {
 
     pub async fn disconnect(&self) {
         self.set_conn_state(HostConnectionState::Disconnecting, None);
+        if let Some(task) = self.events_task.lock().unwrap().take() {
+            task.abort();
+        }
         for (_, sh) in self.shells.lock().unwrap().drain() {
             let _ = sh.tx.send(ShellCommand::Close);
             sh.task.abort();

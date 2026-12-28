@@ -96,10 +96,21 @@ fn client_config() -> Arc<Config> {
     Arc::new(Config {
         preferred: Preferred {
             kex: Preferred::DEFAULT.kex,
+            cipher: std::borrow::Cow::Borrowed(&[
+                russh::cipher::CHACHA20_POLY1305,
+                russh::cipher::AES_128_GCM,
+                russh::cipher::AES_256_GCM,
+                russh::cipher::AES_256_CTR,
+            ]),
             ..Preferred::default()
         },
+        // Disable Nagle so keystrokes, joystick moves, and scroll wheel flush instantly.
+        nodelay: true,
+        // Larger SSH flow-control window & packet size for faster uploads, bursts, and tunnels.
+        window_size: 4 * 1024 * 1024,
+        maximum_packet_size: 65536,
         inactivity_timeout: None,
-        keepalive_interval: Some(Duration::from_secs(15)),
+        keepalive_interval: Some(Duration::from_secs(10)),
         keepalive_max: 3,
         ..Config::default()
     })

@@ -11,6 +11,7 @@ use crate::types::{
 
 pub const HERDR_PATH_PREFIX: &str = "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH\"";
 pub const HERDR_LS_CMD: &str = "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH\"; if command -v herdr-core >/dev/null 2>&1; then herdr-core ls --json 2>/dev/null; elif command -v hc >/dev/null 2>&1; then hc ls --json 2>/dev/null; fi";
+pub const HERDR_EVENTS_CMD: &str = "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH\"; if command -v herdr-core >/dev/null 2>&1; then exec herdr-core events --json 2>/dev/null; elif command -v hc >/dev/null 2>&1; then exec hc events --json 2>/dev/null; else exit 127; fi";
 
 #[derive(Debug, Deserialize)]
 struct CoreLsResponse {
