@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/johtok/collie/releases"><img src="https://img.shields.io/github/v/release/johtok/collie?include_prereleases&amp;label=release&amp;color=0e1014" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/APK-12%20MB%20ARM64-0e1014" alt="12 MB ARM64 APK">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0%2B-0e1014" alt="License: AGPL-3.0 or later"></a>
   <img src="https://img.shields.io/badge/Rust-Makepad-0e1014" alt="Built with Rust and Makepad">
   <img src="https://img.shields.io/badge/Android-ARM64-0e1014" alt="Android ARM64">
@@ -20,24 +21,26 @@
 
 ## Project Summary
 
-**Collie** is a lightweight, native Android SSH client designed specifically for supervising remote terminal sessions and AI coding agents managed by **Herdr**. Built around a **Swiss Hairline** OLED aesthetic (pure black backgrounds, crisp 1px borders, monochrome chrome with color reserved solely for agent status), Collie stays calm and fast with one-handed ergonomics: a proportional right-edge scrubber, per-session pinch-to-zoom, swipe-to-close/pin with Undo, full-port SSH tunneling, and Android Bubbles backed by a persistent keep-alive foreground service.
+**Collie** is a **12 MB**, native Android SSH &amp; Herdr terminal built in pure **Rust + Makepad** (no WebView, no JS bridge, zero Electron bloat) for supervising AI coding agents — **Pi**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Antigravity CLI** — right from your phone. Designed with a **Swiss Hairline** OLED aesthetic, Collie keeps multiple hosts connected at once and puts every session one thumb-scrub away.
 
 ## Screenshots
 
-| Home | Terminal | Active Windows &amp; Spaces | Themes &amp; Settings |
-| :---: | :---: | :---: | :---: |
-| <img src="assets/screenshots/collie-home.png" alt="Collie Home screen" width="220"> | <img src="assets/screenshots/collie-terminal.png" alt="Collie Terminal view" width="220"> | <img src="assets/screenshots/collie-active-windows.png" alt="Collie Active Windows sheet" width="220"> | <img src="assets/screenshots/collie-themes.png" alt="Collie Themes and Settings" width="220"> |
+| Home | Terminal (OLED Dark) | Terminal (Gruvbox Light) | Active Windows &amp; Spaces | Themes &amp; Settings |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/screenshots/collie-home.png" alt="Collie Home screen" width="180"> | <img src="assets/screenshots/collie-terminal.png" alt="Collie Terminal OLED dark" width="180"> | <img src="assets/screenshots/collie-terminal-light.png" alt="Collie Terminal Gruvbox light" width="180"> | <img src="assets/screenshots/collie-active-windows.png" alt="Collie Active Windows sheet" width="180"> | <img src="assets/screenshots/collie-themes.png" alt="Collie Themes and Settings" width="180"> |
 
 ## Highlights
 
-- **Needs-You session sorting:** Blocked agents surface first, followed by Done, Working, and Idle — marked with crisp `3×22` semantic left edge bars.
-- **Minimal, calm chrome:** Borderless `38×38` ghost pin icons on Home, pill filter chips (`pinned`, `all`, spaces), and a clean focused Terminal top bar (`collie` · status · title · `+`).
-- **Right-edge Scrubber:** Scrub through pinned shells with one thumb, long-press (`420ms`) to drag-reorder live, or pull left to unpin.
-- **Per-session zoom:** Pinch-to-zoom saves font size independently per terminal session (`session_font_sizes`).
-- **Chunky Terminal controls:** `42×40` Nerd Font quick-action icon chips, a `36dp` 1-row extra-keys dock (expandable via `…`), and a floating `↓ bottom` scrollback pill that never resizes the PTY.
-- **Android Bubbles &amp; Keep-Alive:** Open a session as a Bubble from **Terminal title → Bubble icon**, paired with a `dataSync` foreground service and monochrome `ic_stat_collie` notification icon.
-- **SSH Security:** Built-in Key Vault (Ed25519 / ECDSA / RSA generate &amp; import), jump-host support, TOFU host-key verification with SHA-256 fingerprints, and atomic `0600` local persistence.
-- **Full-port SSH tunneling:** Detects localhost URLs and forwards the full `host:port` origin on a stable local port for testing web apps in your browser.
+- **Tiny 12 MB standalone APK:** Pure Rust (`collie-ssh`, `collie-core`, `collie-terminal`, `collie-app`) with fat LTO, stripped symbols, and zero unused widget families.
+- **Multi-host simultaneous connections:** Keep multiple SSH hosts connected at once, switch between them via the scrollable host bar on Home, and disconnect any host directly with `×`. Connecting stays on Home so you never get yanked into focus mode.
+- **Unified right-edge Scrubber:** Shows pinned sessions from **all connected hosts together** with crisp **3-letter uppercase labels** (`REF`, `TRA`, `COL`) under colored status bulbs. Scrub across hosts in one motion, hold `1.0s` to drag-reorder, or pull left to unpin.
+- **4-way cursor joystick &amp; drag-to-move cursor:** Pull the dock joystick in any direction with variable repeat speed, or swipe/hold directly on the terminal to steer the cursor.
+- **Real TUI &amp; agent scrolling:** Sends SGR mouse-wheel events (or alt-screen arrow keys) so `pi`, `opencode`, `claude`, `vim`, and `tmux` scroll effortlessly with touch.
+- **Image upload to chat:** Pick any photo/screenshot via Android's Storage Access Framework right from the quick bar; Collie uploads it over SSH to `/tmp/collie-upload-*.<ext>` and pastes the path into your agent prompt.
+- **Persistent pins, rename &amp; Herdr sync:** Long-press any session row on Home to rename it; pin/unpin syncs to `herdr-core` labels and persists locally across disconnects and restarts. New harnesses launch as real persistent `herdr-core` sessions.
+- **Per-session zoom &amp; calm ergonomics:** Pinch-to-zoom saved per session, compact icon-only quick-action bar, expandable extra-keys dock, Android IME rebase after Enter/arrows, and smart close (switches to the next session before returning Home).
+- **Android Bubbles &amp; reliable reconnect:** Live drop detection for both Herdr and plain SSH hosts, automatic reconnect with clear `dropped` status, persistent `dataSync` foreground service, and a one-tap **Copy debug log** button in Settings.
+- **SSH Security &amp; full-port tunneling:** Key Vault (Ed25519 / ECDSA / RSA generate &amp; import), jump hosts, TOFU host-key verification, atomic `0600` local storage, and full-origin localhost port forwarding.
 - **Themes &amp; Appearance:** System / Dark / Light mode with paired Dark+Light palettes (Pi / Ink, Gruvbox, Catppuccin, Solarized, Tokyo Night) plus Amber CRT and Swiss.
 
 ## Install
