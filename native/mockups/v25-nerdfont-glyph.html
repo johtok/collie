@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v25 — Nerd Font-Style Border Collie Glyphs</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --done: #22c55e;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 3px; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px;
+    padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .card.selected { border-color: var(--text); background: #12161d; box-shadow: 0 0 0 1px rgba(240,242,245,0.3) inset; }
+  .thumb {
+    width: 100%; height: 124px; background: #000; border: 1px solid var(--border); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; padding: 10px;
+  }
+  .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .label { font-size: 11.5px; font-weight: 700; }
+  .meta { font-size: 9.5px; color: var(--muted); text-align: center; }
+  .bar-demo {
+    background: #000; border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 10px 12px; display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+  }
+  .scale-box {
+    background: #000; border: 1px solid var(--border-hi); border-radius: 12px;
+    padding: 12px; margin-bottom: 14px; display: flex; justify-content: space-around; align-items: center;
+  }
+  .scale-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .btn {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; margin-top: 8px; min-height: 16px; }
+</style>
+</head>
+<body>
+  <h1>Collie v25 — Nerd Font-Style Glyphs</h1>
+  <div class="sub">Zero shading · pure crisp white on OLED black · previewed beside real CaskaydiaMono Nerd Font icons</div>
+
+  <div class="grid" id="grid"></div>
+
+  <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">In the real Home top bar:</div>
+  <div class="bar-demo" id="barDemo"></div>
+
+  <div class="scale-box" id="scaleRow"></div>
+
+  <button class="btn" id="copyBtn">\u{f0c5} Copy my glyph pick</button>
+  <div class="copied" id="msg"></div>
+
+<script>
+const ITEMS = [
+  { id: 'collie_stencil', label: 'Collie Stencil ★', meta: 'Breed-accurate white markings', src: './assets/glyph-collie_stencil.png' },
+  { id: 'collie_solid',   label: 'Collie Solid',     meta: 'Pure Border Collie silhouette', src: './assets/glyph-collie_solid.png' },
+  { id: 'collie_outline', label: 'Collie Outline',   meta: 'Crisp monoline stroke', src: './assets/glyph-collie_outline.png' },
+  { id: 'side_outline',   label: 'Minimal Stroke',   meta: 'Simple geometric icon', src: './assets/glyph-side_outline.png' },
+  { id: 'side_solid',     label: 'Minimal Solid',    meta: 'Compact filled icon', src: './assets/glyph-side_solid.png' },
+  { id: 'sit_solid',      label: 'Sitting Solid',    meta: 'Compact badge shape', src: './assets/glyph-sit_solid.png' }
+];
+let picked = 'collie_stencil';
+
+function render() {
+  const g = document.getElementById('grid');
+  g.innerHTML = ITEMS.map(i => `
+    <div class="card ${i.id === picked ? 'selected' : ''}" data-id="${i.id}">
+      <div class="thumb"><img src="${i.src}" alt="${i.label}" /></div>
+      <div class="label">${i.label}</div>
+      <div class="meta">${i.meta}</div>
+    </div>`).join('');
+  g.querySelectorAll('.card').forEach(c => c.onclick = () => { picked = c.dataset.id; render(); });
+
+  const item = ITEMS.find(i => i.id === picked);
+  document.getElementById('barDemo').innerHTML = `
+    <img src="${item.src}" width="20" height="20" style="object-fit:contain" alt="collie" />
+    <b>collie</b>
+    <span style="flex:1"></span>
+    <span style="color:var(--muted);font-size:13px">\u{f013}</span>
+    <span style="border:1px solid var(--border-hi);padding:3px 9px;border-radius:6px;font-size:10.5px">\u{f067} pc</span>`;
+
+  document.getElementById('scaleRow').innerHTML = [16, 24, 48].map(sz => `
+    <div class="scale-item">
+      <img src="${item.src}" width="${sz}" height="${sz}" style="object-fit:contain" alt="${sz}px" />
+      <span style="font-size:9px;color:var(--muted)">${sz}px</span>
+    </div>`).join('');
+}
+
+document.getElementById('copyBtn').onclick = () => {
+  const item = ITEMS.find(i => i.id === picked);
+  const txt = `Collie v25 Glyph Pick:\n- ${item.label} (${item.meta}) [${item.id}]`;
+  const msg = document.getElementById('msg');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => msg.textContent = 'Copied! Paste into chat.').catch(() => msg.textContent = txt);
+  } else {
+    msg.textContent = `Reply with: ${item.id}`;
+  }
+};
+render();
+</script>
+</body>
+</html>

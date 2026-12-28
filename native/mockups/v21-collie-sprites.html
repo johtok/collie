@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v21 — Nano Banana Pixel Border Collie</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --done: #22c55e;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 3px; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
+  }
+  .card.selected { border-color: var(--text); background: #12161d; box-shadow: 0 0 0 1px rgba(240,242,245,0.3) inset; }
+  .stage {
+    width: 100%; height: 128px; border-radius: 8px; background: #000;
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+    padding: 8px;
+  }
+  .stage.lcd { background: #9aa88c; border-color: #6b7660; }
+  .stage img { max-width: 100%; max-height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .label { font-size: 11px; font-weight: 700; text-align: center; }
+  .meta { font-size: 9.5px; color: var(--muted); text-align: center; }
+  .ref-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+  }
+  .ref-card img { width: 96px; height: 96px; object-fit: contain; background: #000; border-radius: 8px; border: 1px solid var(--border); }
+  .btn {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  textarea {
+    width: 100%; min-height: 84px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; margin-top: 10px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; margin-top: 6px; min-height: 16px; }
+</style>
+</head>
+<body>
+  <h1>Collie v21 — Pixelated Nano Banana Reference</h1>
+  <div class="sub">Iconic Border Collie profile generated with Nano Banana, cropped &amp; pixelated crisp for OLED / Tamagotchi</div>
+
+  <div class="ref-card">
+    <img src="./assets/collie-ref.png" alt="Nano Banana Collie Reference" />
+    <div>
+      <div style="font-weight:700;margin-bottom:4px">Original Nano Banana Reference</div>
+      <div style="color:var(--muted);font-size:10.5px;line-height:1.45">4 clearly separated legs, semi-erect tipped ears, fluffy white ruff &amp; chest, white socks, and feathered white-tipped tail.</div>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <button class="btn" id="copyBtn">\u{f0c5} Copy my sprite pick</button>
+  <textarea id="out" readonly></textarea>
+  <div class="copied" id="msg"></div>
+
+<script>
+const ITEMS = [
+  { id: '24_oled', label: '24×18 OLED', meta: 'Chunky Tamagotchi', src: './assets/collie-24.png', cls: '' },
+  { id: '32_oled', label: '32×25 OLED', meta: 'Balanced classic', src: './assets/collie-32.png', cls: '' },
+  { id: '48_oled', label: '48×37 OLED', meta: 'Crisp iconic detail (rec)', src: './assets/collie-48.png', cls: '' },
+  { id: '64_oled', label: '64×49 OLED', meta: 'High-detail pixel art', src: './assets/collie-64-oled.png', cls: '' },
+  { id: '48_lcd',  label: '48×37 LCD',  meta: '90s Tamagotchi green', src: './assets/collie-48-lcd.png', cls: 'lcd' },
+  { id: '48_amber',label: '48×37 Alert',meta: 'Blocked / needs you tint', src: './assets/collie-48-amber.png', cls: '' }
+];
+let picked = '48_oled';
+
+function updateOut() {
+  const item = ITEMS.find(i => i.id === picked);
+  document.getElementById('out').value = `Collie v21 Pixel Sprite Pick:\n- Sprite: ${item.label} — ${item.meta} [${item.id}]`;
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = ITEMS.map(i => `
+    <div class="card ${i.id === picked ? 'selected' : ''}" data-id="${i.id}">
+      <div class="stage ${i.cls}"><img src="${i.src}" alt="${i.label}" /></div>
+      <div class="label">${i.label}</div>
+      <div class="meta">${i.meta}</div>
+    </div>`).join('');
+  grid.querySelectorAll('.card').forEach(c => {
+    c.onclick = () => { picked = c.dataset.id; render(); updateOut(); };
+  });
+  updateOut();
+}
+
+document.getElementById('copyBtn').onclick = () => {
+  const txt = document.getElementById('out').value;
+  const msg = document.getElementById('msg');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => msg.textContent = 'Copied! Paste into chat.').catch(() => {
+      document.getElementById('out').select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+    });
+  } else {
+    document.getElementById('out').select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+  }
+};
+render();
+</script>
+</body>
+</html>

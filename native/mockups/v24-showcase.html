@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v24 — Classic 8-Bit Mascot Integration Showcase</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 4px 7px;
+    background: #000; display: flex; align-items: center; justify-content: center;
+  }
+  .logo img, .px { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  h1 { font-size: 14.5px; margin: 0; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .cat-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+  .cat-pill {
+    font-size: 9.5px; padding: 3px 8px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--surface);
+  }
+  .cat-pill.active { border-color: var(--text); color: var(--text); background: var(--surface2); }
+  .progress { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--text); transition: width 0.22s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.48; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: #08090c; border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 11px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--text); background: #101319; box-shadow: 0 0 0 1px rgba(240,242,245,0.28) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--text); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--text); }
+  .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); margin-left: auto; text-transform: uppercase; letter-spacing: 0.04em; }
+  .preview {
+    background: #000; border: 1px solid var(--border); border-radius: 8px;
+    padding: 11px; font-size: 10.5px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .row { display: flex; align-items: center; gap: 9px; padding: 8px 9px; background: var(--surface); border-radius: 7px; border: 1px solid var(--border); }
+  .bar-mark { width: 3px; height: 22px; border-radius: 1.5px; flex: 0 0 auto; }
+  .spacer { flex: 1; }
+  .chip { padding: 3px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .chip.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  .sheet-mock {
+    border-top: 1px solid var(--border-hi); border-radius: 14px 14px 6px 6px;
+    background: #101318; padding: 8px 11px 11px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .grabber { width: 34px; height: 4px; border-radius: 99px; background: var(--border-hi); margin: 0 auto 2px; }
+  .nav { display: flex; gap: 8px; margin-top: 13px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .skip-link { background: none; border: none; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; }
+  textarea {
+    width: 100%; min-height: 260px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.48; resize: vertical;
+  }
+  .note-input {
+    width: 100%; background: #08090c; color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 11px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo"><img src="./assets/coarse-classic_8bit.png" width="32" height="27" alt="Collie" /></div>
+    <div>
+      <h1>Collie v24 — Classic 8-Bit Mascot Showcase</h1>
+      <div class="sub">Locked: Classic 8-bit grayscale Collie · Swiss Hairline · OLED black</div>
+    </div>
+  </div>
+  <div class="cat-bar" id="catBar"></div>
+  <div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  <div id="mount"></div>
+
+<script>
+const DOG = './assets/coarse-classic_8bit.png';
+const CATS = ['Mascot', 'States', 'Experience', 'Next'];
+const STEPS = [
+  {
+    id: 'home_presence', cat: 'Mascot',
+    title: 'Classic Collie placement on Home',
+    why: 'Keep the Swiss Hairline calm while giving your Classic 8-bit Collie a real home.',
+    options: [
+      { id: 'topbar_plus_empty', label: 'Tiny top-bar Collie + larger Collie on empty/quiet/connecting states', rec: true,
+        html: `<div class="row"><img class="px" src="${DOG}" width="26" height="22"><b>collie</b><span class="spacer"></span><span style="color:var(--muted)">\u{f013}  + pc</span></div><div class="row" style="padding:11px 8px"><span class="bar-mark" style="background:var(--blocked)"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--blocked)">blocked</span></div>` },
+      { id: 'tamagotchi_card', label: 'Small live mood pocket card right above LAPPY · 4 (tap to pet!)',
+        html: `<div class="row"><img class="px" src="${DOG}" width="40" height="33"><div><b>lappy</b><div style="color:var(--muted);font-size:10px">1 needs you · 3 quiet</div></div><span class="spacer"></span><span class="chip">jump !</span></div>` },
+      { id: 'quiet_states_only', label: 'No dog on busy Home — only on Empty, Connecting, Tutorial & About',
+        html: `<div class="row"><b>collie</b><span class="spacer"></span><span style="color:var(--muted)">\u{f013}  + pc</span></div>` }
+    ]
+  },
+  {
+    id: 'empty_pc_screen', cat: 'Mascot',
+    title: 'Empty Home (0 PCs saved yet)',
+    why: 'First impression when launching Collie for the first time.',
+    options: [
+      { id: 'hero_collie_cta', label: 'Large Classic Collie (88px) + 1 calm line + "+ add pc" + import link', rec: true,
+        html: `<div style="text-align:center;padding:8px 0"><img class="px" src="${DOG}" width="84" height="70" style="margin:0 auto 6px"><div style="color:var(--muted);margin-bottom:8px">No PCs yet.</div><span class="chip primary">+ add pc</span></div>` },
+      { id: 'collie_checklist', label: 'Collie + calm 2-step starter card (1. Add key · 2. Add PC)',
+        html: `<div class="row"><img class="px" src="${DOG}" width="46" height="38"><div><b>Let\'s get set up</b><div style="color:var(--muted);font-size:10px">1. Add your PC  2. Herdr auto-detects</div></div></div>` }
+    ]
+  },
+  {
+    id: 'tutorial_look', cat: 'Mascot',
+    title: '3-card welcome tutorial (with Collie)',
+    why: 'One calm sheet on first run + replay button in Settings.',
+    options: [
+      { id: 'guide_sheet', label: 'Rounded sheet with grabber + Classic Collie guiding all 3 cards', rec: true,
+        html: `<div class="sheet-mock"><div class="grabber"></div><div style="display:flex;align-items:center;gap:10px"><img class="px" src="${DOG}" width="54" height="45"><div><b>1/3 · Meet Collie</b><div style="color:var(--muted);font-size:10px">Tap a PC to connect. Pull right rail to switch pinned shells.</div></div></div><div style="display:flex;gap:6px"><span class="chip">Skip</span><span class="chip primary" style="margin-left:auto">Next &rarr;</span></div></div>` },
+      { id: 'minimal_card', label: 'Super compact card — tiny Collie + 3 bullet tips on one screen',
+        html: `<div class="sheet-mock"><div class="grabber"></div><div style="display:flex;gap:8px;align-items:center"><img class="px" src="${DOG}" width="34" height="28"><b>Quick tips</b></div><div style="color:var(--muted);font-size:10px">&bull; Swipe L close &middot; R pin &middot; Hold menu<br>&bull; Drag scrolls &middot; Pinch zooms per term</div></div>` }
+    ]
+  },
+  {
+    id: 'connecting_state', cat: 'States',
+    title: 'Connecting & reconnecting feel',
+    why: 'Turns cellular SSH reconnects into a calm Tamagotchi moment.',
+    options: [
+      { id: 'bobbing_collie', label: 'Classic Collie gently bobbing + "connecting to lappy · retry 1"', rec: true,
+        html: `<div style="text-align:center;padding:8px 0"><img class="px" src="${DOG}" width="64" height="53" style="margin:0 auto 6px"><div style="color:var(--muted)">connecting to lappy · tap to retry</div></div>` },
+      { id: 'header_pill_only', label: 'Keep full screen clear — just tiny header pill ("retry 1")',
+        html: `<div class="row"><span style="color:var(--muted)">lappy</span><span class="spacer"></span><span class="chip">retry 1</span></div>` }
+    ]
+  },
+  {
+    id: 'blocked_badge', cat: 'States',
+    title: 'Blocked agent ("needs you") indicator',
+    why: 'Make blocked agents impossible to miss without visual noise.',
+    options: [
+      { id: 'left_bar_plus_amber', label: 'Amber 3px left bar + clean "blocked" text (no dog inside row)', rec: true,
+        html: `<div class="row" style="padding-left:6px"><span class="bar-mark" style="background:var(--blocked)"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--blocked)">blocked</span></div>` },
+      { id: 'tiny_amber_exclaim', label: 'Amber left bar + tiny Collie icon in the top-bar badge when ≥1 blocked',
+        html: `<div class="row"><img class="px" src="${DOG}" width="24" height="20"><b>collie</b><span class="chip" style="border-color:var(--blocked);color:var(--blocked);padding:1px 6px">1 !</span><span class="spacer"></span><span style="color:var(--muted)">\u{f013}</span></div>` }
+    ]
+  },
+  {
+    id: 'app_icon_bubble', cat: 'States',
+    title: 'Android launcher icon & Bubble head',
+    why: 'Pure OLED black circle + Classic 8-bit Collie reads crisply at any size.',
+    options: [
+      { id: 'classic_circle', label: 'OLED black circle + Classic 8-bit grayscale Collie', rec: true,
+        html: `<div style="display:flex;justify-content:center;gap:14px;padding:6px 0"><div style="width:62px;height:62px;border-radius:99px;background:#000;border:2px solid var(--border-hi);display:flex;align-items:center;justify-content:center"><img class="px" src="${DOG}" width="42" height="35"></div><div style="width:62px;height:62px;border-radius:99px;background:#000;border:2px solid var(--blocked);display:flex;align-items:center;justify-content:center"><img class="px" src="${DOG}" width="42" height="35"></div></div>` },
+      { id: 'white_square', label: 'Minimal crisp white rounded-square icon with dark border',
+        html: `<div style="display:flex;justify-content:center;padding:6px 0"><div style="width:62px;height:62px;border-radius:16px;background:#000;border:2px solid var(--text);display:flex;align-items:center;justify-content:center"><img class="px" src="${DOG}" width="42" height="35"></div></div>` }
+    ]
+  },
+  {
+    id: 'tap_easter_egg', cat: 'Experience',
+    title: 'Tap Classic Collie easter egg',
+    why: 'Gives your Tamagotchi companion a tiny joyful spark.',
+    options: [
+      { id: 'pet_bounce_haptic', label: 'Tap Collie to pet (quick bounce + subtle haptic + "good dog")', rec: true,
+        html: `<div class="row" style="justify-content:center"><img class="px" src="${DOG}" width="40" height="33"><span style="color:var(--done)">♥ good dog</span></div>` },
+      { id: 'jump_next_blocked', label: 'Tap Collie to jump to next blocked agent (pet if all quiet)',
+        html: `<div class="row" style="justify-content:center"><img class="px" src="${DOG}" width="40" height="33"><span style="color:var(--blocked)">jump to blocked &rarr;</span></div>` }
+    ]
+  },
+  {
+    id: 'next_build', cat: 'Next',
+    title: 'What should I do after this round?',
+    why: 'Tell me if you\'re ready for code + screenshots + alpha.15 APK.',
+    options: [
+      { id: 'wire_all_and_build', label: 'Wire Classic Collie + tutorial + long-press sheet & build alpha.15 APK', rec: true,
+        html: `<div class="row"><b>Ship v0.1.0-alpha.15</b></div>` },
+      { id: 'wire_all_hold_apk', label: 'Wire everything in code, verify tests & screenshots (hold APK)',
+        html: `<div class="row"><b>Code + screenshots first</b></div>` },
+      { id: 'gen_matching_poses', label: 'Ask Nano Banana for matching Classic 8-bit sleep/trot/front poses first',
+        html: `<div class="row"><b>More Classic 8-bit poses</b></div>` }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v24 Classic 8-Bit Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- [${s.cat}] ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const catBar = document.getElementById('catBar');
+  const currentCat = idx < STEPS.length ? STEPS[idx].cat : '';
+  catBar.innerHTML = CATS.map(c => `<span class="cat-pill ${c === currentCat ? 'active' : ''}">${c}</span>`).join('');
+
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your final Collie v24 spec</div>
+        <div class="step-why">Tap Copy below and paste back into chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Any last tweak before we wire it in? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\u{f0c5} Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>${s.cat} · ${idx + 1} of ${STEPS.length}</span><button class="skip-link" id="jumpEnd">Jump to summary</button></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('jumpEnd').onclick = () => { idx = STEPS.length; render(); };
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

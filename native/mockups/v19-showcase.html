@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v19 — Mascot &amp; Personality Showcase</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 7px; padding: 4px 8px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  h1 { font-size: 14.5px; margin: 0; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .cat-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+  .cat-pill {
+    font-size: 9.5px; padding: 3px 8px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--surface);
+  }
+  .cat-pill.active { border-color: var(--text); color: var(--text); background: var(--surface2); }
+  .progress { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--text); transition: width 0.22s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.48; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: #08090c; border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 11px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--text); background: #101319; box-shadow: 0 0 0 1px rgba(240,242,245,0.28) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--text); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--text); }
+  .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); margin-left: auto; text-transform: uppercase; letter-spacing: 0.04em; }
+  .preview {
+    background: #060709; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-size: 10.5px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+  .dog { white-space: pre; line-height: 1.05; font-size: 11px; flex: 0 0 auto; }
+  .dog.lg { font-size: 14px; line-height: 1.08; }
+  .spacer { flex: 1; }
+  .chip { padding: 3px 8px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .bar-mark { width: 3px; height: 22px; border-radius: 2px; flex: 0 0 auto; }
+  .nav { display: flex; gap: 8px; margin-top: 13px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .skip-link { background: none; border: none; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; }
+  textarea {
+    width: 100%; min-height: 250px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.48; resize: vertical;
+  }
+  .note-input {
+    width: 100%; background: #08090c; color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 11px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">=\__)
+ " "</div>
+    <div>
+      <h1>Collie v19 — Mascot &amp; Personality</h1>
+      <div class="sub">Using the ASCII Collie thoughtfully across Swiss Hairline screens</div>
+    </div>
+  </div>
+  <div class="cat-bar" id="catBar"></div>
+  <div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  <div id="mount"></div>
+
+<script>
+const CATS = ['Character', 'Moments', 'States', 'Voice & Brand'];
+const STEPS = [
+  {
+    id: 'mascot_art', cat: 'Character',
+    title: 'Collie mascot mark style',
+    why: 'Your signature ASCII dog — pick the exact vibe across the app.',
+    options: [
+      { id: 'classic_ascii', label: 'Classic tiny ASCII (=\\__) / " ") — iconic & razor clean', rec: true,
+        html: '<div class="row" style="justify-content:center;padding:12px"><span class="dog lg">=\\__)\n " "</span></div>' },
+      { id: 'pose_set', label: 'Multi-pose ASCII family (idle, alert!, sleeping, running)',
+        html: '<div style="display:flex;justify-content:space-around;padding:8px 0;text-align:center"><div><span class="dog">=\\__)\n " "</span><div style="color:var(--muted);font-size:9px">idle</div></div><div><span class="dog" style="color:var(--blocked)">=\\__)!\n " "</span><div style="color:var(--blocked);font-size:9px">blocked</div></div><div><span class="dog" style="color:var(--muted)">~\\__)\n zzz</span><div style="color:var(--muted);font-size:9px">offline</div></div><div><span class="dog" style="color:var(--working)">=\\__)>\n/ \\</span><div style="color:var(--working);font-size:9px">working</div></div></div>' },
+      { id: 'framed_badge', label: 'Classic ASCII inside a crisp 1px rounded badge frame',
+        html: '<div class="row" style="justify-content:center"><span class="dog" style="border:1px solid var(--border-hi);padding:5px 9px;border-radius:6px;background:#000">=\\__)\n " "</span></div>' }
+    ]
+  },
+  {
+    id: 'mascot_home', cat: 'Moments',
+    title: 'Where Collie appears on Home',
+    why: 'Warm brand presence without stealing vertical space from sessions.',
+    options: [
+      { id: 'top_plus_empty', label: 'Top-bar mark + larger mascot in empty/disconnected states', rec: true,
+        html: '<div class="row"><span class="dog" style="font-size:9px">=\\__)\n " "</span><b>collie</b><span class="spacer"></span><span style="color:var(--muted)">\u{f013}  + pc</span></div>' },
+      { id: 'header_banner', label: 'Subtle centered mascot greeting above PCs when 0 blocked',
+        html: '<div style="text-align:center;padding:8px 0"><span class="dog">=\\__)\n " "</span><div style="color:var(--muted);margin-top:4px">All quiet on lappy.</div></div>' },
+      { id: 'footer_stamp', label: 'Tiny quiet Collie sign-off at the very bottom of Home scroll',
+        html: '<div style="text-align:center;color:var(--muted);padding:6px 0"><span class="dog" style="font-size:9.5px">=\\__)\n " "</span><div style="font-size:9px;margin-top:2px">good dog · v0.1 alpha</div></div>' }
+    ]
+  },
+  {
+    id: 'mascot_tutorial', cat: 'Moments',
+    title: 'Collie as your tutorial guide',
+    why: 'Turns the 3-card welcome sheet into something memorable and human.',
+    options: [
+      { id: 'guide_per_card', label: 'Unique Collie pose on each of the 3 welcome cards', rec: true,
+        html: '<div class="row"><span class="dog lg">=\\__)\n " "</span><div><b>1/3 · Hi, I\'m Collie</b><div style="color:var(--muted)">Tap a PC to connect. Pull my right rail to switch shells.</div></div></div>' },
+      { id: 'same_logo_card', label: 'Keep the same classic badge on card 1 only (super minimal)',
+        html: '<div class="row"><span class="dog">=\\__)\n " "</span><div><b>Welcome to Collie</b><div style="color:var(--muted)">3 quick tips to get started</div></div></div>' }
+    ]
+  },
+  {
+    id: 'mascot_connecting', cat: 'States',
+    title: 'Connecting & reconnecting screen',
+    why: 'Makes waiting for SSH over cellular feel calm instead of stuck.',
+    options: [
+      { id: 'running_trotting', label: 'Trotting ASCII Collie toggling stride while connecting ("sniffing lappy…")', rec: true,
+        html: '<div style="text-align:center;padding:10px 0"><span class="dog lg" style="color:var(--working)">=\\__)>\n /  \\</span><div style="color:var(--muted);margin-top:5px">connecting to lappy · retry 1</div></div>' },
+      { id: 'static_minimal', label: 'Static Collie + tiny spinner text ("connecting…")',
+        html: '<div style="text-align:center;padding:10px 0"><span class="dog">=\\__)\n " "</span><div style="color:var(--muted);margin-top:5px">connecting to lappy…</div></div>' }
+    ]
+  },
+  {
+    id: 'mascot_blocked', cat: 'States',
+    title: 'When an agent is blocked (needs you)',
+    why: 'A tiny personality cue that naturally draws your eye.',
+    options: [
+      { id: 'alert_perk', label: 'Amber status bar + tiny "=\\__)!" alert bark in header/notification', rec: true,
+        html: '<div class="row" style="padding-left:5px"><span class="bar-mark" style="background:var(--blocked)"></span><span class="dog" style="color:var(--blocked);font-size:9.5px">=\\__)!</span><div><b>train-eval</b><div style="color:var(--blocked);font-size:9.5px">needs you · Allow pytest?</div></div></div>' },
+      { id: 'status_only_calm', label: 'Keep rows strictly bar + text (mascot only on empty/connecting/about)',
+        html: '<div class="row" style="padding-left:5px"><span class="bar-mark" style="background:var(--blocked)"></span><div><b>train-eval</b><div style="color:var(--blocked);font-size:9.5px">blocked · Allow pytest?</div></div></div>' }
+    ]
+  },
+  {
+    id: 'mascot_all_done', cat: 'States',
+    title: 'Zero blocked / empty sessions state',
+    why: 'Reward calm moments when every agent is idle or finished.',
+    options: [
+      { id: 'sleeping_dog', label: 'Resting Collie pose + "all quiet · 0 need you"', rec: true,
+        html: '<div style="text-align:center;padding:10px 0"><span class="dog lg" style="color:var(--done)">~\\__)\n " "</span><div style="color:var(--muted);margin-top:5px">all quiet · no agents waiting</div></div>' },
+      { id: 'minimal_text', label: 'Small Collie mark + "+ start session" chip',
+        html: '<div style="text-align:center;padding:10px 0"><span class="dog">=\\__)\n " "</span><div style="margin-top:7px"><span class="chip">+ start session</span></div></div>' }
+    ]
+  },
+  {
+    id: 'mascot_tone', cat: 'Voice & Brand',
+    title: 'Microcopy tone (paired with Collie)',
+    why: 'Sets the voice of empty states, toasts, and errors.',
+    options: [
+      { id: 'subtle_warm', label: 'Crisp & dry with rare subtle winks ("All quiet." / "Lost signal — retrying.")', rec: true,
+        html: '<div class="row"><span>"Closed api-refactor." · "No PCs yet." · "All quiet."</span></div>' },
+      { id: 'playful_herder', label: 'Light dog/herding personality ("Fetching lappy…" / "1 pane needs you.")',
+        html: '<div class="row"><span>"Fetching lappy…" · "Good to go." · "Herding 4 sessions."</span></div>' },
+      { id: 'pure_technical', label: 'Strictly neutral technical copy (mascot is visual only)',
+        html: '<div class="row"><span>"Connecting." · "Session closed." · "0 active."</span></div>' }
+    ]
+  },
+  {
+    id: 'mascot_motion', cat: 'Voice & Brand',
+    title: 'ASCII mascot animation',
+    why: 'Keep battery life excellent while giving key moments life.',
+    options: [
+      { id: 'connecting_only', label: 'Animate ONLY while connecting/reconnecting (2 frames, ~2fps)', rec: true,
+        html: '<div class="row"><span>2-frame ASCII stride while connecting · static everywhere else</span></div>' },
+      { id: 'static_always', label: 'Always static (pure Swiss Hairline stillness)',
+        html: '<div class="row"><span>Zero frame flips anywhere</span></div>' }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v19 Mascot Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- [${s.cat}] ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const catBar = document.getElementById('catBar');
+  const currentCat = idx < STEPS.length ? STEPS[idx].cat : '';
+  catBar.innerHTML = CATS.map(c => `<span class="cat-pill ${c === currentCat ? 'active' : ''}">${c}</span>`).join('');
+
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie v19 mascot spec</div>
+        <div class="step-why">Tap Copy below and paste back into chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Any favorite mascot detail or pose? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\u{f0c5} Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>${s.cat} · ${idx + 1} of ${STEPS.length}</span><button class="skip-link" id="jumpEnd">Jump to summary</button></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('jumpEnd').onclick = () => { idx = STEPS.length; render(); };
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

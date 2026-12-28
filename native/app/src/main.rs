@@ -13,7 +13,7 @@ mod state;
 mod terminal_view;
 mod theme;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -102,7 +102,7 @@ script_mod! {
             color: #080809
             border_size: 1.0
             border_color: #1e2024
-            border_radius: 3.0
+            border_radius: 8.0
         }
     }
 
@@ -117,7 +117,7 @@ script_mod! {
             color_down: #1b1d21
             color_focus: #111214
             border_size: 1.0
-            border_radius: 2.0
+            border_radius: 6.0
             border_color: #1e2024
             border_color_hover: #363a42
             border_color_down: #e6e8ec
@@ -154,14 +154,14 @@ script_mod! {
     }
 
     let CollieQuickChip = CollieBtn{
-        padding: Inset{top: 4 bottom: 4 left: 6 right: 6}
+        padding: Inset{top: 9 bottom: 9 left: 13 right: 13}
         draw_bg +: {
             color: #080809
             border_color: #1e2024
-            border_radius: 2.0
+            border_radius: 7.0
         }
         draw_text +: {
-            text_style: collie_font{font_size: 10.0}
+            text_style: collie_font{font_size: 15.0}
         }
     }
 
@@ -190,7 +190,7 @@ script_mod! {
             color_hover: #111214
             color_down: #1b1d21
             border_size: 1.0
-            border_radius: 2.0
+            border_radius: 6.0
             border_color: #1e2024
         }
         draw_text +: {
@@ -247,9 +247,12 @@ script_mod! {
         inner := View{
             width: Fill height: Fit
             flow: Right align: Align{y: 0.5}
-            padding: Inset{top: 7 bottom: 7 left: 10 right: 10}
-            spacing: 8
-            dot := StatusDot{}
+            padding: Inset{top: 12 bottom: 12 left: 8 right: 10}
+            spacing: 10
+            dot := StatusDot{
+                width: 3.0 height: 22.0
+                draw_bg.border_radius: 1.5
+            }
             info := View{
                 width: Fill height: Fit
                 flow: Down spacing: 2
@@ -524,7 +527,7 @@ script_mod! {
                                 // Herdr Spaces filter chips (shown on Spaces tab)
                                 browser_space_bar := ScrollXView{
                                     visible: false
-                                    width: Fill height: 30.0
+                                    width: Fill height: 38.0
                                     flow: Right align: Align{y: 0.5}
                                     spacing: 5
                                     bs_all := CollieQuickChip{ text: "all spaces" }
@@ -562,7 +565,7 @@ script_mod! {
                                     }
                                     tunnel_ports_bar := ScrollXView{
                                         visible: false
-                                        width: Fill height: 30.0
+                                        width: Fill height: 38.0
                                         flow: Right align: Align{y: 0.5}
                                         spacing: 5
                                         tp_0 := CollieQuickChip{ visible: false text: "" }
@@ -744,33 +747,34 @@ script_mod! {
                                 zoom_hud_label := CollieMuted{ text: "10.8pt · 54x38" }
                             }
 
-                            // Terminal canvas + right-edge proportional thumb scrubber
+                            // Terminal canvas + right-edge proportional thumb scrubber + floating bottom pill
                             View{
-                                flow: Right width: Fill height: Fill
-                                terminal := TerminalView{}
-                                scrubber := EdgeScrubber{}
-                            }
-
-                            scroll_bottom_bar := SolidView{
-                                visible: false
-                                width: Fill height: Fit
-                                flow: Right align: Align{x: 1.0 y: 0.5}
-                                padding: Inset{top: 3 bottom: 3 left: 8 right: 8}
-                                draw_bg.color: #080809
-                                scroll_bottom_btn := CollieBtn{
-                                    padding: Inset{top: 3 bottom: 3 left: 10 right: 10}
-                                    text: "\u{2193} bottom"
+                                flow: Overlay width: Fill height: Fill
+                                View{
+                                    flow: Right width: Fill height: Fill
+                                    terminal := TerminalView{}
+                                    scrubber := EdgeScrubber{}
+                                }
+                                scroll_bottom_bar := View{
+                                    visible: false
+                                    width: Fill height: Fill
+                                    flow: Right align: Align{x: 1.0 y: 1.0}
+                                    padding: Inset{top: 0 bottom: 8 left: 0 right: 24}
+                                    scroll_bottom_btn := CollieBtn{
+                                        padding: Inset{top: 4 bottom: 4 left: 10 right: 10}
+                                        text: "\u{2193} bottom"
+                                    }
                                 }
                             }
 
                             CollieHairline{}
 
-                            // Nerd Font Quick Replies bar (v10: y, n, explain, tests, diff, wait, clean, +)
+                            // Nerd Font Quick Replies bar (larger touch targets for icon-only chips)
                             quick_bar := ScrollXView{
-                                width: Fill height: 34.0
+                                width: Fill height: 48.0
                                 flow: Right align: Align{y: 0.5}
-                                padding: Inset{top: 3 bottom: 3 left: 6 right: 6}
-                                spacing: 4
+                                padding: Inset{top: 4 bottom: 4 left: 6 right: 6}
+                                spacing: 7
                                 qr_0 := CollieQuickChip{ text: "\u{f00c} y" }
                                 qr_1 := CollieQuickChip{ text: "\u{f00d} n" }
                                 qr_2 := CollieQuickChip{ text: "\u{f0eb} explain" }
@@ -1347,6 +1351,18 @@ struct App {
     #[rust]
     keep_screen_on: bool,
     #[rust]
+    session_font_sizes: BTreeMap<String, f32>,
+    #[rust]
+    session_aliases: BTreeMap<String, String>,
+    #[rust]
+    session_parents: BTreeMap<String, String>,
+    #[rust]
+    pinned_order: Vec<String>,
+    #[rust]
+    collapsed_parents: Vec<String>,
+    #[rust]
+    seen_tutorial: bool,
+    #[rust]
     undo_close: Option<(usize, SessionItem)>,
     #[rust]
     pending_close_session_idx: Option<usize>,
@@ -1852,6 +1868,10 @@ impl MatchEvent for App {
                     cols,
                     rows,
                 } => {
+                    if let Some(item) = self.sessions.get(self.active_session_idx) {
+                        self.session_font_sizes
+                            .insert(item.id.clone(), font_size as f32);
+                    }
                     self.ui
                         .label(cx, ids!(zoom_hud_label))
                         .set_text(cx, &format!("{font_size:.1}pt · {cols}x{rows}"));
@@ -2447,10 +2467,9 @@ impl MatchEvent for App {
                         self.ui.label(cx, ids!(scrub_hud_title)).set_text(
                             cx,
                             &format!(
-                                "{} · {} [{}] · {}",
+                                "{} · {} · {}",
                                 item.host_label,
                                 item.title,
-                                item.harness,
                                 item.status.label()
                             ),
                         );
@@ -2460,6 +2479,62 @@ impl MatchEvent for App {
                         self.ui.view(cx, ids!(scrub_hud)).set_visible(cx, true);
                         self.sync_top_bar(cx);
                         self.sync_home_and_scrubber(cx);
+                    }
+                }
+                EdgeScrubberAction::Reorder { from, to } => {
+                    let mut pinned_indices: Vec<usize> = self
+                        .sessions
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| s.pinned.then_some(i))
+                        .collect();
+                    if from < pinned_indices.len() && to < pinned_indices.len() && from != to {
+                        let moved_id = self.sessions[pinned_indices[from]].id.clone();
+                        let mut ordered_ids: Vec<String> = pinned_indices
+                            .iter()
+                            .map(|&i| self.sessions[i].id.clone())
+                            .collect();
+                        let id = ordered_ids.remove(from);
+                        ordered_ids.insert(to, id);
+                        self.pinned_order = ordered_ids.clone();
+                        let pos_map: HashMap<&str, usize> = ordered_ids
+                            .iter()
+                            .enumerate()
+                            .map(|(k, v)| (v.as_str(), k))
+                            .collect();
+                        pinned_indices.sort_unstable();
+                        let mut items: Vec<SessionItem> = pinned_indices
+                            .iter()
+                            .map(|&i| self.sessions[i].clone())
+                            .collect();
+                        items.sort_by_key(|s| pos_map.get(s.id.as_str()).copied().unwrap_or(usize::MAX));
+                        for (slot, item) in pinned_indices.into_iter().zip(items) {
+                            self.sessions[slot] = item;
+                        }
+                        if let Some(new_idx) = self.sessions.iter().position(|s| s.id == moved_id) {
+                            self.active_session_idx = new_idx;
+                        }
+                        self.sync_home_and_scrubber(cx);
+                        self.persist_state(cx);
+                    }
+                }
+                EdgeScrubberAction::Unpin { index } => {
+                    let pinned_indices: Vec<usize> = self
+                        .sessions
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, s)| s.pinned.then_some(i))
+                        .collect();
+                    if let Some(&real_idx) = pinned_indices.get(index) {
+                        let sid = self.sessions[real_idx].id.clone();
+                        let title = self.sessions[real_idx].title.clone();
+                        self.sessions[real_idx].pinned = false;
+                        self.manual_pins.insert(sid.clone(), false);
+                        self.pinned_order.retain(|id| id != &sid);
+                        self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
+                        self.sync_home_and_scrubber(cx);
+                        self.sync_top_bar(cx);
+                        self.persist_state(cx);
                     }
                 }
                 EdgeScrubberAction::End => {
@@ -2804,6 +2879,12 @@ impl App {
                 let restore_tunnels = store.active_tunnel_targets.clone();
                 self.confirm_close_session = store.confirm_close_session;
                 self.keep_screen_on = store.keep_screen_on;
+                self.session_font_sizes = store.session_font_sizes;
+                self.session_aliases = store.session_aliases;
+                self.session_parents = store.session_parents;
+                self.pinned_order = store.pinned_order;
+                self.collapsed_parents = store.collapsed_parents;
+                self.seen_tutorial = store.seen_tutorial;
 
                 if let Some(idx) = self.active_pc_idx {
                     let pc = self.saved_pcs[idx].clone();
@@ -2920,6 +3001,12 @@ impl App {
             active_tunnel_targets,
             confirm_close_session: self.confirm_close_session,
             keep_screen_on: self.keep_screen_on,
+            session_font_sizes: self.session_font_sizes.clone(),
+            session_aliases: self.session_aliases.clone(),
+            session_parents: self.session_parents.clone(),
+            pinned_order: self.pinned_order.clone(),
+            collapsed_parents: self.collapsed_parents.clone(),
+            seen_tutorial: self.seen_tutorial,
         };
         if let Err(err) = store.save_to_dir(&dir) {
             self.set_status(cx, Some(&err));
@@ -3798,6 +3885,9 @@ impl App {
         self.undo_close = Some((idx, item.clone()));
         self.manual_pins.insert(item.id.clone(), false);
         self.closed_session_ids.insert(item.id.clone());
+        self.pinned_order.retain(|id| id != &item.id);
+        // Promote any child sub-sessions to top-level when closing a parent.
+        self.session_parents.retain(|_, parent| parent != &item.id);
         if let Some(mut term) = self
             .ui
             .widget(cx, ids!(terminal))
@@ -4321,7 +4411,10 @@ impl App {
                 .unwrap_or(self.configured_host.as_str());
             self.ui
                 .label(cx, ids!(pc_herdr_status))
-                .set_text(cx, &format!("{} · {}", conn_name, self.sessions.len()));
+                .set_text(
+                    cx,
+                    &format!("{} · {}", conn_name.to_uppercase(), self.sessions.len()),
+                );
             self.ui
                 .button(cx, ids!(pc_tunnels_btn))
                 .set_visible(cx, ssh_status == Some(Status::Ready));
@@ -5425,11 +5518,19 @@ impl App {
         } else {
             (DEFAULT_SHELL_ID.to_owned(), None)
         };
+        let per_session_font = self
+            .session_font_sizes
+            .get(&item.id)
+            .copied()
+            .map(f64::from);
         if let Some(mut term) = self
             .ui
             .widget(cx, ids!(terminal))
             .borrow_mut::<TerminalView>()
         {
+            if let Some(font_pt) = per_session_font {
+                term.set_font_size(cx, font_pt);
+            }
             let geom = term.geometry;
             if let Some(herdr_tid) = need_herdr_attach
                 && let Some(session) = term.session.as_ref()

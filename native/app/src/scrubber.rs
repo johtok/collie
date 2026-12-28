@@ -14,6 +14,13 @@ pub enum EdgeScrubberAction {
         pct_start: u32,
         pct_end: u32,
     },
+    Reorder {
+        from: usize,
+        to: usize,
+    },
+    Unpin {
+        index: usize,
+    },
     End,
 }
 
@@ -38,6 +45,16 @@ pub struct EdgeScrubber {
     active_index: usize,
     #[rust]
     scrubbing: bool,
+    #[rust]
+    drag_start_x: f64,
+    #[rust]
+    drag_start_idx: usize,
+    #[rust]
+    unpin_armed: bool,
+    #[rust]
+    reorder_mode: bool,
+    #[rust]
+    hold_start: Option<std::time::Instant>,
     #[rust]
     palette: Option<Palette>,
 }
@@ -99,7 +116,9 @@ impl Widget for EdgeScrubber {
         let track_y = rect.pos.y + pad_v;
 
         // 1px hairline border frame
-        self.draw_quad.color = if self.scrubbing {
+        self.draw_quad.color = if self.unpin_armed {
+            pal.blocked
+        } else if self.reorder_mode || self.scrubbing {
             pal.accent
         } else {
             pal.border_hi
@@ -185,14 +204,64 @@ impl Widget for EdgeScrubber {
         match event.hits(cx, self.area) {
             Hit::FingerDown(e) => {
                 self.scrubbing = true;
+                self.drag_start_x = e.abs.x;
+                self.unpin_armed = false;
+                self.reorder_mode = false;
+                self.hold_start = Some(std::time::Instant::now());
                 self.emit_for_y(cx, e.abs.y);
+                self.drag_start_idx = self.active_index;
             }
             Hit::FingerMove(e) if self.scrubbing => {
+                let pull_left = self.drag_start_x - e.abs.x;
+                let now_unpin = pull_left >= 32.0;
+                if now_unpin != self.unpin_armed {
+                    self.unpin_armed = now_unpin;
+                    self.draw_quad.redraw(cx);
+                }
+                if self.unpin_armed {
+                    return;
+                }
+                let held_long = self
+                    .hold_start
+                    .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(420));
+                if held_long && !self.reorder_mode {
+                    self.reorder_mode = true;
+                    self.draw_quad.redraw(cx);
+                }
+                let rect = self.area.rect(cx);
+                if rect.size.y > 1.0 && !self.statuses.is_empty() {
+                    let rel_y = (e.abs.y - rect.pos.y) / rect.size.y;
+                    if let Some((index, _, _)) = scrubber_zone(rel_y, self.statuses.len()) {
+                        if self.reorder_mode {
+                            if index != self.drag_start_idx {
+                                let from = self.drag_start_idx;
+                                self.drag_start_idx = index;
+                                self.active_index = index;
+                                cx.widget_action(
+                                    self.widget_uid(),
+                                    EdgeScrubberAction::Reorder { from, to: index },
+                                );
+                            }
+                            return;
+                        }
+                    }
+                }
                 self.emit_for_y(cx, e.abs.y);
             }
             Hit::FingerUp(_) if self.scrubbing => {
+                let do_unpin = self.unpin_armed;
+                let unpin_idx = self.drag_start_idx;
                 self.scrubbing = false;
+                self.unpin_armed = false;
+                self.reorder_mode = false;
+                self.hold_start = None;
                 self.draw_quad.redraw(cx);
+                if do_unpin {
+                    cx.widget_action(
+                        self.widget_uid(),
+                        EdgeScrubberAction::Unpin { index: unpin_idx },
+                    );
+                }
                 cx.widget_action(self.widget_uid(), EdgeScrubberAction::End);
             }
             _ => {}

@@ -4,6 +4,7 @@
 //! Stored inside the OS app-private data directory (Android `Activity.getFilesDir()`,
 //! Linux `$XDG_DATA_HOME/collie`) with `0600` permissions on Unix and atomic rename.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -126,6 +127,18 @@ pub struct CollieStore {
     pub confirm_close_session: bool,
     #[serde(default)]
     pub keep_screen_on: bool,
+    #[serde(default)]
+    pub session_font_sizes: BTreeMap<String, f32>,
+    #[serde(default)]
+    pub session_aliases: BTreeMap<String, String>,
+    #[serde(default)]
+    pub session_parents: BTreeMap<String, String>,
+    #[serde(default)]
+    pub pinned_order: Vec<String>,
+    #[serde(default)]
+    pub collapsed_parents: Vec<String>,
+    #[serde(default)]
+    pub seen_tutorial: bool,
 }
 
 impl Default for CollieStore {
@@ -146,6 +159,12 @@ impl Default for CollieStore {
             active_tunnel_targets: Vec::new(),
             confirm_close_session: false,
             keep_screen_on: false,
+            session_font_sizes: BTreeMap::new(),
+            session_aliases: BTreeMap::new(),
+            session_parents: BTreeMap::new(),
+            pinned_order: Vec::new(),
+            collapsed_parents: Vec::new(),
+            seen_tutorial: false,
         }
     }
 }
@@ -298,6 +317,12 @@ mod tests {
             active_tunnel_targets: vec!["http://127.0.0.1:4321".into()],
             confirm_close_session: false,
             keep_screen_on: false,
+            session_font_sizes: BTreeMap::from([("herdr:pane-1".into(), 9.2)]),
+            session_aliases: BTreeMap::from([("herdr:pane-1".into(), "api-main".into())]),
+            session_parents: BTreeMap::from([("herdr:pane-2".into(), "herdr:pane-1".into())]),
+            pinned_order: vec!["herdr:pane-1".into(), "herdr:pane-2".into()],
+            collapsed_parents: vec!["herdr:pane-1".into()],
+            seen_tutorial: true,
         };
 
         store.save_to_dir(&dir).unwrap();
