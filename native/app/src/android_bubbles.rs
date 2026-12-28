@@ -706,13 +706,7 @@ mod android_impl {
                     "createWithBitmap",
                     "(Landroid/graphics/Bitmap;)Landroid/graphics/drawable/Icon;",
                 )?;
-                let small_icon = call_static_obj(
-                    env,
-                    icon_cls,
-                    icon_create_plain,
-                    &[j_obj(bitmap)],
-                    "Icon.createWithBitmap",
-                )?;
+                let small_icon = small_status_icon(env, activity, icon_cls, bitmap)?;
 
                 // Tap notification → bring Collie Activity to front
                 let intent_cls = find_class(env, "android/content/Intent")?;
@@ -1112,13 +1106,7 @@ mod android_impl {
                 "createWithBitmap",
                 "(Landroid/graphics/Bitmap;)Landroid/graphics/drawable/Icon;",
             )?;
-            let small_icon = call_static_obj(
-                env,
-                icon_cls,
-                icon_create_plain,
-                &[j_obj(bitmap)],
-                "Icon.createWithBitmap",
-            )?;
+            let small_icon = small_status_icon(env, activity, icon_cls, bitmap)?;
             let icon_create_adaptive = get_smid(
                 env,
                 icon_cls,
@@ -1737,6 +1725,74 @@ mod android_impl {
                 }
                 Ok(())
             })
+        }
+    }
+
+    unsafe fn small_status_icon(
+        env: *mut jni::JNIEnv,
+        activity: jni::jobject,
+        icon_cls: jni::jclass,
+        fallback_bitmap: jni::jobject,
+    ) -> Result<jni::jobject, String> {
+        unsafe {
+            let fns = &**env;
+            let act_cls = (fns.GetObjectClass.ok_or("missing GetObjectClass")?)(env, activity);
+            check_exc(env, "GetObjectClass(activity)")?;
+            if let Ok(get_res) = get_mid(
+                env,
+                act_cls,
+                "getResources",
+                "()Landroid/content/res/Resources;",
+            ) && let Ok(get_pkg) =
+                get_mid(env, act_cls, "getPackageName", "()Ljava/lang/String;")
+                && let Ok(res_obj) = call_obj(env, activity, get_res, &[], "getResources")
+                && let Ok(pkg_obj) = call_obj(env, activity, get_pkg, &[], "getPackageName")
+                && let Ok(res_cls) = Ok::<_, String>((fns.GetObjectClass.unwrap())(env, res_obj))
+                && let Ok(get_id) = get_mid(
+                    env,
+                    res_cls,
+                    "getIdentifier",
+                    "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I",
+                )
+            {
+                let name = jstr(env, "ic_stat_collie")?;
+                let kind = jstr(env, "drawable")?;
+                let id = call_int(
+                    env,
+                    res_obj,
+                    get_id,
+                    &[j_obj(name), j_obj(kind), j_obj(pkg_obj)],
+                    "Resources.getIdentifier(ic_stat_collie)",
+                )?;
+                if id != 0 {
+                    let create_res = get_smid(
+                        env,
+                        icon_cls,
+                        "createWithResource",
+                        "(Landroid/content/Context;I)Landroid/graphics/drawable/Icon;",
+                    )?;
+                    return call_static_obj(
+                        env,
+                        icon_cls,
+                        create_res,
+                        &[j_obj(activity), j_int(id)],
+                        "Icon.createWithResource(ic_stat_collie)",
+                    );
+                }
+            }
+            let icon_create_plain = get_smid(
+                env,
+                icon_cls,
+                "createWithBitmap",
+                "(Landroid/graphics/Bitmap;)Landroid/graphics/drawable/Icon;",
+            )?;
+            call_static_obj(
+                env,
+                icon_cls,
+                icon_create_plain,
+                &[j_obj(fallback_bitmap)],
+                "Icon.createWithBitmap",
+            )
         }
     }
 
