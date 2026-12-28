@@ -211,10 +211,19 @@ pub fn normalize_tunnel_target(input: &str) -> Result<String, &'static str> {
         }
         return Ok(format!("http://127.0.0.1:{port}"));
     }
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        return Ok(trimmed.to_owned());
+    let (scheme, rest) = if let Some(r) = trimmed.strip_prefix("https://") {
+        ("https://", r)
+    } else if let Some(r) = trimmed.strip_prefix("http://") {
+        ("http://", r)
+    } else {
+        ("http://", trimmed)
+    };
+    // Always tunnel the full port origin (strip any path, query, or fragment).
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or(rest).trim();
+    if authority.is_empty() {
+        return Err("Enter a remote port (e.g. 3000) or URL (e.g. localhost:5173).");
     }
-    Ok(format!("http://{trimmed}"))
+    Ok(format!("{scheme}{authority}"))
 }
 
 /// Returns true when an HTTP(S) URL printed in a remote terminal points to the
@@ -1365,7 +1374,7 @@ mod tests {
         );
         assert_eq!(
             normalize_tunnel_target("localhost:8080/app").unwrap(),
-            "http://localhost:8080/app"
+            "http://localhost:8080"
         );
         assert!(normalize_tunnel_target("0").is_err());
         assert_eq!(

@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Collie v12 — Minimal &amp; Ergonomic Mockup</title>
 <style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
   :root {
     --bg: #08090b;
     --surface: #111216;
@@ -22,7 +34,7 @@
     --danger: #ef4444;
     --danger-bg: rgba(239, 68, 68, 0.14);
     --danger-border: rgba(239, 68, 68, 0.55);
-    --font: "CaskaydiaMono Nerd Font Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   * { box-sizing: border-box; }
   body {
@@ -341,15 +353,28 @@ const initialSessions = [
   { id: 's3', title: 'refactor-auth', meta: 'api · working', status: 'working', pinned: true },
   { id: 's4', title: 'ssh-shell', meta: '~', status: 'idle', pinned: false },
 ];
-let sessions = structuredClone(initialSessions);
+let sessions = JSON.parse(JSON.stringify(initialSessions));
+let activeFilter = 'all';
 let confirmClose = true;
 let pendingId = null;
 let lastRemoved = null;
 
+function visibleSessions() {
+  if (activeFilter === 'pinned') return sessions.filter(s => s.pinned);
+  if (activeFilter === 'api') return sessions.filter(s => s.meta.startsWith('api'));
+  if (activeFilter === 'ml') return sessions.filter(s => s.meta.startsWith('ml'));
+  return sessions;
+}
+
 function renderSessions() {
   const el = document.getElementById('sessionList');
   el.innerHTML = '';
-  sessions.forEach((s) => {
+  const list = visibleSessions();
+  if (!list.length) {
+    el.innerHTML = '<div style="padding:14px 12px;color:var(--muted);font-size:11px">No matching sessions.</div>';
+    return;
+  }
+  list.forEach((s) => {
     const wrap = document.createElement('div');
     wrap.className = 'swipe-wrap';
     wrap.innerHTML = `
@@ -370,23 +395,28 @@ function renderSessions() {
       renderSessions();
     });
     let startX = null, dx = 0;
-    row.addEventListener('pointerdown', (e) => {
-      if (e.target === pin) return;
-      startX = e.clientX; dx = 0; row.classList.add('dragging');
-      row.setPointerCapture(e.pointerId);
-    });
-    row.addEventListener('pointermove', (e) => {
+    function onStart(x, target) {
+      if (target === pin || pin.contains(target)) return;
+      startX = x; dx = 0; row.classList.add('dragging');
+    }
+    function onMove(x) {
       if (startX === null) return;
-      dx = Math.min(0, e.clientX - startX);
+      dx = Math.min(0, x - startX);
       row.style.transform = `translateX(${dx}px)`;
-    });
-    row.addEventListener('pointerup', () => {
+    }
+    function onEnd() {
       if (startX === null) return;
       row.classList.remove('dragging');
       startX = null;
-      if (dx < -64) requestClose(s.id);
+      if (dx < -60) requestClose(s.id);
       row.style.transform = 'translateX(0px)';
-    });
+    }
+    row.addEventListener('touchstart', (e) => onStart(e.touches[0].clientX, e.target), { passive: true });
+    row.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX), { passive: true });
+    row.addEventListener('touchend', onEnd);
+    row.addEventListener('mousedown', (e) => onStart(e.clientX, e.target));
+    window.addEventListener('mousemove', (e) => onMove(e.clientX));
+    window.addEventListener('mouseup', onEnd);
     el.appendChild(wrap);
   });
 }
@@ -436,10 +466,18 @@ document.getElementById('btnTargets').onclick = (e) => {
 };
 document.getElementById('btnOpenSheet').onclick = () => { if (sessions[0]) requestClose(sessions[0].id); };
 document.getElementById('btnReset').onclick = () => {
-  sessions = structuredClone(initialSessions);
+  sessions = JSON.parse(JSON.stringify(initialSessions));
   confirmClose = true;
   renderSessions();
 };
+document.querySelectorAll('.chips .chip').forEach((chip) => {
+  chip.onclick = () => {
+    document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeFilter = chip.textContent.trim().toLowerCase();
+    renderSessions();
+  };
+});
 document.getElementById('cancelClose').onclick = () => {
   pendingId = null;
   document.getElementById('closeScrim').classList.remove('show');
