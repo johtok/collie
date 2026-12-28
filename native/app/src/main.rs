@@ -4660,9 +4660,10 @@ impl App {
                 script_apply_eval!(cx, sub_w, { draw_text +: { color: #(pal.muted) } });
 
                 let mut edit_w = self.ui.widget(cx, edit_id);
+                let clear = vec4(0.0, 0.0, 0.0, 0.0);
                 script_apply_eval!(cx, edit_w, {
-                    draw_bg +: { color: #(pal.surface), border_color: #(pal.border) }
-                    draw_text +: { color: #(pal.text), color_hover: #(pal.text), color_down: #(pal.text) }
+                    draw_bg +: { color: #(clear), border_color: #(clear) }
+                    draw_text +: { color: #(pal.muted), color_hover: #(pal.text), color_down: #(pal.text) }
                 });
                 self.ui.button(cx, conn_id).set_text(cx, conn_text);
                 let mut conn_w = self.ui.widget(cx, conn_id);
@@ -4923,9 +4924,18 @@ impl App {
                 Some(Status::Connecting | Status::Ready | Status::Reconnecting)
             )
         {
-            if active_status == Some(Status::Ready) {
-                self.set_screen(cx, Screen::Terminal);
+            if active_status == Some(Status::Reconnecting) {
+                if let Some(term) = self
+                    .ui
+                    .widget(cx, ids!(terminal))
+                    .borrow::<TerminalView>()
+                    && let Some(session) = term.session.as_ref()
+                {
+                    session.recover_now();
+                }
+                self.set_status(cx, Some("Reconnecting…"));
             }
+            self.set_screen(cx, Screen::Terminal);
             return;
         }
         let build_endpoint = |hop: &PendingHop| -> Result<Endpoint, &'static str> {
