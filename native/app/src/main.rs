@@ -8,6 +8,7 @@ use makepad_widgets::*;
 
 mod android_bubbles;
 mod ime;
+mod joystick;
 mod scrubber;
 mod state;
 mod terminal_view;
@@ -19,7 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use android_bubbles::BubbleResult;
 use collie_core::{
-    Authentication, DEFAULT_SHELL_ID, Endpoint, HarnessInfo, HostKeyPrompt, KeyAlgorithm,
+    Authentication, DEFAULT_SHELL_ID, Endpoint, Geometry, HarnessInfo, HostKeyPrompt, KeyAlgorithm,
     ListeningPort, LoginKey, PQ_KEX_ALGORITHM, Session, Status, TunnelEvent, TunnelInfo,
     default_harnesses, is_loopback_remote_url,
     profile::{Address, Diagnostics, LoginMode, PROFILE_VERSION, Profile},
@@ -29,6 +30,7 @@ use collie_core::{
     },
 };
 use ime::ImeBuffer;
+use joystick::{CursorJoystick, CursorJoystickAction};
 use scrubber::{EdgeScrubber, EdgeScrubberAction};
 use state::{
     HerdrSpaceItem, ModifierState, QuickReply, Screen, SessionItem,
@@ -387,6 +389,11 @@ script_mod! {
 
     let EdgeScrubber = #(EdgeScrubber::register_widget(vm)){
         width: 24.0 height: Fill
+        draw_quad: DrawColor{}
+    }
+
+    let CursorJoystick = #(CursorJoystick::register_widget(vm)){
+        width: 58.0 height: 32.0
         draw_quad: DrawColor{}
     }
 
@@ -858,8 +865,7 @@ script_mod! {
                                     ek_ctrl := CollieEkKey{ text: "CTRL" }
                                     ek_alt := CollieEkKey{ text: "ALT" }
                                     ek_ctrl_c := CollieEkKey{ text: "^C" }
-                                    ek_up := CollieEkKey{ text: "▲" }
-                                    ek_down := CollieEkKey{ text: "▼" }
+                                    ek_joystick := CursorJoystick{}
                                     ek_more_btn := CollieEkKey{ text: "…" }
                                 }
                                 ek_extra_wrap := View{
@@ -1290,6 +1296,29 @@ struct PendingConnect {
     herdr_session: Option<String>,
 }
 
+struct HostConnection {
+    session: Session,
+    pending_connect: PendingConnect,
+    configured_host: String,
+    configured_port: u16,
+    configured_user: String,
+    configured_route: String,
+    configured_auth: String,
+    terminals: HashMap<String, collie_terminal::Terminal>,
+    active_shell_id: String,
+    sent_geometries: HashMap<String, Geometry>,
+    sessions: Vec<SessionItem>,
+    herdr_spaces: Vec<HerdrSpaceItem>,
+    herdr_summary: String,
+    herdr_enabled: bool,
+    attached_herdr_panes: HashSet<String>,
+    herdr_seen_first_snapshot: bool,
+    herdr_initial_attached: bool,
+    manual_pins: HashMap<String, bool>,
+    closed_session_ids: HashSet<String>,
+    active_session_idx: usize,
+}
+
 #[derive(Script, ScriptHook)]
 struct App {
     #[live]
@@ -1376,6 +1405,8 @@ struct App {
     editing_pc_idx: Option<usize>,
     #[rust]
     connected_pc_idx: Option<usize>,
+    #[rust]
+    parked_hosts: BTreeMap<usize, HostConnection>,
     #[rust]
     storage_dir: Option<PathBuf>,
     #[rust]
@@ -2005,7 +2036,42 @@ impl MatchEvent for App {
                         self.open_external_url(cx, &url);
                     }
                 }
+                TerminalViewAction::CursorMode(active) => {
+                    if active {
+                        self.ui
+                            .label(cx, ids!(zoom_hud_label))
+                            .set_text(cx, "cursor · drag");
+                        self.ui.view(cx, ids!(zoom_hud)).set_visible(cx, true);
+                    } else {
+                        self.ui.view(cx, ids!(zoom_hud)).set_visible(cx, false);
+                    }
+                }
                 TerminalViewAction::None => {}
+            }
+        }
+        let joy_uid = self.ui.widget(cx, ids!(ek_joystick)).widget_uid();
+        if let Some(action) = actions.find_widget_action(joy_uid) {
+            match action.cast() {
+                CursorJoystickAction::Arrow(code) => {
+                    if let Some(mut term) = self
+                        .ui
+                        .widget(cx, ids!(terminal))
+                        .borrow_mut::<TerminalView>()
+                    {
+                        let bytes = term.cursor_key(code).to_vec();
+                        term.send_input(bytes);
+                    }
+                }
+                CursorJoystickAction::End => {
+                    if let Some(mut term) = self
+                        .ui
+                        .widget(cx, ids!(terminal))
+                        .borrow_mut::<TerminalView>()
+                    {
+                        term.focus_for_ime(cx, false);
+                    }
+                }
+                CursorJoystickAction::None => {}
             }
         }
 
@@ -2768,12 +2834,10 @@ impl MatchEvent for App {
             (ids!(ek_slash), &b"/"[..]),
             (ids!(ek_dash), &b"-"[..]),
             (ids!(ek_home), &b"\x1b[H"[..]),
-            (ids!(ek_up), terminal.cursor_key(b'A')),
             (ids!(ek_end), &b"\x1b[F"[..]),
             (ids!(ek_pgup), &b"\x1b[5~"[..]),
             (ids!(ek_tab), &b"\t"[..]),
             (ids!(ek_left), terminal.cursor_key(b'D')),
-            (ids!(ek_down), terminal.cursor_key(b'B')),
             (ids!(ek_right), terminal.cursor_key(b'C')),
             (ids!(ek_pgdn), &b"\x1b[6~"[..]),
             // Page 2 (swipe left)
@@ -3358,24 +3422,158 @@ impl App {
         }
     }
 
+    fn park_active_host(&mut self, cx: &mut Cx) {
+        let Some(old_idx) = self.connected_pc_idx else {
+            return;
+        };
+        let Some(pending) = self.pending_connect.clone() else {
+            return;
+        };
+        let (session, terminals, active_shell_id, sent_geometries) = {
+            let term_widget = self.ui.widget(cx, ids!(terminal));
+            let Some(mut term) = term_widget.borrow_mut::<TerminalView>() else {
+                return;
+            };
+            let Some(session) = term.session.take() else {
+                return;
+            };
+            if !matches!(
+                session.status(),
+                Status::Ready | Status::Connecting | Status::Reconnecting
+            ) {
+                return;
+            }
+            let terminals = std::mem::take(&mut term.terminals);
+            let active_shell_id = std::mem::take(&mut term.active_shell_id);
+            let sent_geometries = std::mem::take(&mut term.sent_geometries);
+            (session, terminals, active_shell_id, sent_geometries)
+        };
+        let conn = HostConnection {
+            session,
+            pending_connect: pending,
+            configured_host: self.configured_host.clone(),
+            configured_port: self.configured_port,
+            configured_user: self.configured_user.clone(),
+            configured_route: self.configured_route.clone(),
+            configured_auth: self.configured_auth.clone(),
+            terminals,
+            active_shell_id,
+            sent_geometries,
+            sessions: std::mem::take(&mut self.sessions),
+            herdr_spaces: std::mem::take(&mut self.herdr_spaces),
+            herdr_summary: std::mem::take(&mut self.herdr_summary),
+            herdr_enabled: self.herdr_enabled,
+            attached_herdr_panes: std::mem::take(&mut self.attached_herdr_panes),
+            herdr_seen_first_snapshot: self.herdr_seen_first_snapshot,
+            herdr_initial_attached: self.herdr_initial_attached,
+            manual_pins: std::mem::take(&mut self.manual_pins),
+            closed_session_ids: std::mem::take(&mut self.closed_session_ids),
+            active_session_idx: self.active_session_idx,
+        };
+        self.parked_hosts.insert(old_idx, conn);
+        self.connected_pc_idx = None;
+    }
+
+    fn restore_parked_host(&mut self, cx: &mut Cx, idx: usize) -> bool {
+        let Some(conn) = self.parked_hosts.remove(&idx) else {
+            return false;
+        };
+        if !matches!(
+            conn.session.status(),
+            Status::Ready | Status::Connecting | Status::Reconnecting
+        ) {
+            return false;
+        }
+        self.park_active_host(cx);
+        if let Some(mut term) = self
+            .ui
+            .widget(cx, ids!(terminal))
+            .borrow_mut::<TerminalView>()
+        {
+            term.session = Some(conn.session);
+            term.terminals = conn.terminals;
+            term.active_shell_id = conn.active_shell_id;
+            term.sent_geometries = conn.sent_geometries;
+            term.background.redraw(cx);
+        }
+        self.pending_connect = Some(conn.pending_connect);
+        self.connected_pc_idx = Some(idx);
+        self.active_pc_idx = Some(idx);
+        self.editing_pc_idx = Some(idx);
+        self.configured_host = conn.configured_host;
+        self.configured_port = conn.configured_port;
+        self.configured_user = conn.configured_user;
+        self.configured_route = conn.configured_route;
+        self.configured_auth = conn.configured_auth;
+        self.sessions = conn.sessions;
+        self.herdr_spaces = conn.herdr_spaces;
+        self.herdr_summary = conn.herdr_summary;
+        self.herdr_enabled = conn.herdr_enabled;
+        self.attached_herdr_panes = conn.attached_herdr_panes;
+        self.herdr_seen_first_snapshot = conn.herdr_seen_first_snapshot;
+        self.herdr_initial_attached = conn.herdr_initial_attached;
+        self.manual_pins = conn.manual_pins;
+        self.closed_session_ids = conn.closed_session_ids;
+        self.active_session_idx = conn.active_session_idx;
+        self.sync_home_and_scrubber(cx);
+        self.sync_top_bar(cx);
+        true
+    }
+
+    fn poll_parked_hosts(&mut self) {
+        let mut dead = Vec::new();
+        for (&idx, conn) in &mut self.parked_hosts {
+            let status = conn.session.status();
+            if !matches!(
+                status,
+                Status::Ready | Status::Connecting | Status::Reconnecting
+            ) {
+                dead.push(idx);
+                continue;
+            }
+            for _ in 0..16 {
+                let Some(chunk) = conn.session.try_terminal_chunk() else {
+                    break;
+                };
+                if let Some(term) = conn.terminals.get_mut(&chunk.terminal_id) {
+                    term.feed(&chunk.bytes);
+                }
+            }
+            // Drain event queues quietly so background channels never backpressure.
+            let _ = conn.session.take_herdr_change();
+            let _ = conn.session.take_tunnel_event();
+        }
+        for idx in dead {
+            self.parked_hosts.remove(&idx);
+        }
+    }
+
     fn connect_or_open_saved_pc(&mut self, cx: &mut Cx, idx: usize) {
         if idx >= self.saved_pcs.len() {
             return;
         }
-        let already_connected = self.connected_pc_idx == Some(idx)
+        let already_active = self.connected_pc_idx == Some(idx)
             && self
                 .ui
                 .widget(cx, ids!(terminal))
                 .borrow::<TerminalView>()
                 .and_then(|t| t.session.as_ref().map(Session::status))
-                .is_some_and(|st| matches!(st, Status::Ready | Status::Connecting));
-        self.active_pc_idx = Some(idx);
-        self.editing_pc_idx = Some(idx);
-        self.persist_state(cx);
-        if already_connected {
+                .is_some_and(|st| matches!(st, Status::Ready | Status::Connecting | Status::Reconnecting));
+        if already_active {
+            self.active_pc_idx = Some(idx);
+            self.editing_pc_idx = Some(idx);
             self.set_screen(cx, Screen::Terminal);
             return;
         }
+        if self.restore_parked_host(cx, idx) {
+            self.set_screen(cx, Screen::Terminal);
+            return;
+        }
+        // Park the currently active host so multiple hosts remain connected simultaneously.
+        self.park_active_host(cx);
+        self.active_pc_idx = Some(idx);
+        self.editing_pc_idx = Some(idx);
+        self.persist_state(cx);
         let pc = self.saved_pcs[idx].clone();
         self.populate_form_from_pc(cx, &pc);
         let needs_target_pw = !pc.use_key;
@@ -3668,14 +3866,12 @@ impl App {
             ids!(ek_slash),
             ids!(ek_dash),
             ids!(ek_home),
-            ids!(ek_up),
             ids!(ek_end),
             ids!(ek_pgup),
             ids!(ek_tab),
             ids!(ek_ctrl),
             ids!(ek_alt),
             ids!(ek_left),
-            ids!(ek_down),
             ids!(ek_right),
             ids!(ek_pgdn),
             ids!(ek_del),
@@ -4234,7 +4430,12 @@ impl App {
         let title = self.ui.label(cx, ids!(ctx_title));
         match screen {
             Screen::Home => {
-                let count = usize::from(connected);
+                let parked_ready = self
+                    .parked_hosts
+                    .values()
+                    .filter(|c| c.session.status() == Status::Ready)
+                    .count();
+                let count = usize::from(connected) + parked_ready;
                 let total = self.saved_pcs.len();
                 if total > 0 {
                     title.set_text(cx, &format!("{count}/{total} up"));
@@ -4669,7 +4870,11 @@ impl App {
             if let Some(pc) = self.saved_pcs.get(idx) {
                 self.ui.view(cx, card_id).set_visible(cx, true);
                 let is_conn = self.connected_pc_idx == Some(idx);
-                let pc_status = if is_conn { ssh_status } else { None };
+                let pc_status = if is_conn {
+                    ssh_status
+                } else {
+                    self.parked_hosts.get(&idx).map(|c| c.session.status())
+                };
                 let (dot_color, conn_text) = match pc_status {
                     Some(Status::Ready) => (pal.done, "\u{f120} open"),
                     Some(Status::Reconnecting) => (pal.working, "\u{f021} open"),
@@ -4848,6 +5053,13 @@ impl App {
         scrubber_w.set_visible(cx, !statuses.is_empty());
         if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
             scrubber.set_state(cx, statuses, active_pinned, pal);
+        }
+        if let Some(mut joy) = self
+            .ui
+            .widget(cx, ids!(ek_joystick))
+            .borrow_mut::<CursorJoystick>()
+        {
+            joy.set_palette(cx, pal);
         }
     }
 
@@ -6186,6 +6398,7 @@ impl App {
     }
 
     fn update_session(&mut self, cx: &mut Cx) {
+        self.poll_parked_hosts();
         let mut status_now = None;
         let mut tofu_prompt = None;
         let mut herdr_snap = None;

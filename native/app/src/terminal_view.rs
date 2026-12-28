@@ -27,6 +27,7 @@ pub enum TerminalViewAction {
         rows: u32,
     },
     OpenUrl(String),
+    CursorMode(bool),
     #[default]
     None,
 }
@@ -91,6 +92,14 @@ pub struct TerminalView {
     pinch_suppress_tap: bool,
     #[rust]
     drag_y: Option<f64>,
+    #[rust]
+    cursor_hold_timer: Timer,
+    #[rust]
+    cursor_drag_active: bool,
+    #[rust]
+    cursor_drag_pos: Option<DVec2>,
+    #[rust]
+    cursor_drag_suppress_tap: bool,
     #[rust]
     pub input_error: Option<&'static str>,
     #[rust]
@@ -240,6 +249,17 @@ impl Widget for TerminalView {
     }
 
     fn handle_event(&mut self, cx: &mut Cx, event: &Event, _scope: &mut Scope) {
+        // Long-press on terminal activates 4-way drag-to-move-cursor mode.
+        if self.cursor_hold_timer.is_event(event).is_some() {
+            if self.pinch_start_dist.is_none() && self.cursor_drag_pos.is_some() {
+                self.cursor_drag_active = true;
+                self.cursor_drag_suppress_tap = true;
+                self.drag_y = None;
+                cx.widget_action(self.widget_uid(), TerminalViewAction::CursorMode(true));
+            }
+            return;
+        }
+
         // Multi-touch pinch-to-zoom (uniformly scales terminal font size, columns, AND rows)
         if let Event::TouchUpdate(te) = event {
             let rect = self.area.rect(cx);
@@ -268,6 +288,12 @@ impl Widget for TerminalView {
                     self.pinch_start_size = self.current_font_size();
                     self.pinch_suppress_tap = true;
                     self.drag_y = None;
+                    cx.stop_timer(self.cursor_hold_timer);
+                    if self.cursor_drag_active {
+                        self.cursor_drag_active = false;
+                        cx.widget_action(self.widget_uid(), TerminalViewAction::CursorMode(false));
+                    }
+                    self.cursor_drag_pos = None;
                 }
                 return;
             } else if self.pinch_start_dist.is_some() {
@@ -276,20 +302,82 @@ impl Widget for TerminalView {
         }
 
         let cell_h = cell_height_for(self.current_font_size());
+        let cell_w = self.last_cell_w.max(self.current_font_size() * 0.6);
         match event.hits(cx, self.area) {
             Hit::FingerDown(e) => {
                 if self.pinch_start_dist.is_none() {
                     self.drag_y = Some(e.abs.y);
+                    self.cursor_drag_pos = Some(e.abs);
+                    self.cursor_drag_active = false;
+                    self.cursor_drag_suppress_tap = false;
+                    self.cursor_hold_timer = cx.start_timeout(0.30);
                 }
             }
             Hit::FingerMove(e) => {
                 if self.pinch_start_dist.is_some() {
                     self.drag_y = None;
+                    cx.stop_timer(self.cursor_hold_timer);
                     return;
+                }
+                if self.cursor_drag_active {
+                    if let Some(mut pos) = self.cursor_drag_pos {
+                        let dx = e.abs.x - pos.x;
+                        let dy = e.abs.y - pos.y;
+                        let steps_x = (dx / cell_w) as i32;
+                        let steps_y = (dy / cell_h) as i32;
+                        if steps_x != 0 {
+                            pos.x += f64::from(steps_x) * cell_w;
+                            let code = if steps_x > 0 { b'C' } else { b'D' };
+                            let seq = self.cursor_key(code).to_vec();
+                            let mut out = Vec::with_capacity(seq.len() * steps_x.unsigned_abs() as usize);
+                            for _ in 0..steps_x.unsigned_abs() {
+                                out.extend_from_slice(&seq);
+                            }
+                            self.send_input(out);
+                        }
+                        if steps_y != 0 {
+                            pos.y += f64::from(steps_y) * cell_h;
+                            let code = if steps_y > 0 { b'B' } else { b'A' };
+                            let seq = self.cursor_key(code).to_vec();
+                            let mut out = Vec::with_capacity(seq.len() * steps_y.unsigned_abs() as usize);
+                            for _ in 0..steps_y.unsigned_abs() {
+                                out.extend_from_slice(&seq);
+                            }
+                            self.send_input(out);
+                        }
+                        self.cursor_drag_pos = Some(pos);
+                    }
+                    return;
+                }
+                // Quick horizontal drag immediately scrubs cursor left/right without waiting for hold.
+                if let Some(start) = self.cursor_drag_pos {
+                    let dx = e.abs.x - start.x;
+                    let dy = e.abs.y - start.y;
+                    if dx.abs() >= cell_w.max(10.0) && dx.abs() > dy.abs() * 1.6 {
+                        cx.stop_timer(self.cursor_hold_timer);
+                        self.drag_y = None;
+                        self.cursor_drag_active = true;
+                        self.cursor_drag_suppress_tap = true;
+                        let steps_x = (dx / cell_w) as i32;
+                        if steps_x != 0 {
+                            self.cursor_drag_pos = Some(dvec2(start.x + f64::from(steps_x) * cell_w, e.abs.y));
+                            let code = if steps_x > 0 { b'C' } else { b'D' };
+                            let seq = self.cursor_key(code).to_vec();
+                            let mut out = Vec::with_capacity(seq.len() * steps_x.unsigned_abs() as usize);
+                            for _ in 0..steps_x.unsigned_abs() {
+                                out.extend_from_slice(&seq);
+                            }
+                            self.send_input(out);
+                        }
+                        cx.widget_action(self.widget_uid(), TerminalViewAction::CursorMode(true));
+                        return;
+                    }
                 }
                 if let Some(y) = &mut self.drag_y {
                     let lines = ((e.abs.y - *y) / cell_h) as i32;
                     if lines != 0 {
+                        cx.stop_timer(self.cursor_hold_timer);
+                        self.cursor_drag_pos = None;
                         *y += f64::from(lines) * cell_h;
                         self.active_terminal_mut().scroll(lines);
                         self.background.redraw(cx);
@@ -297,9 +385,20 @@ impl Widget for TerminalView {
                 }
             }
             Hit::FingerUp(e) => {
+                cx.stop_timer(self.cursor_hold_timer);
                 self.drag_y = None;
+                self.cursor_drag_pos = None;
+                let was_cursor_drag = self.cursor_drag_active || self.cursor_drag_suppress_tap;
+                if self.cursor_drag_active {
+                    self.cursor_drag_active = false;
+                    cx.widget_action(self.widget_uid(), TerminalViewAction::CursorMode(false));
+                }
+                self.cursor_drag_suppress_tap = false;
                 if self.pinch_suppress_tap {
                     self.pinch_suppress_tap = false;
+                    return;
+                }
+                if was_cursor_drag {
                     return;
                 }
                 let tap_slop = cell_h.max(18.0);
