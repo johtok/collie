@@ -532,6 +532,18 @@ impl TerminalView {
         }
     }
 
+    pub fn is_scrolled_up(&self) -> bool {
+        let id = self.shell_id();
+        self.terminals
+            .get(id)
+            .is_some_and(|t| t.display_offset() > 0)
+    }
+
+    pub fn scroll_to_bottom(&mut self, cx: &mut Cx) {
+        self.active_terminal_mut().scroll_to_bottom();
+        self.background.redraw(cx);
+    }
+
     pub fn set_active_shell(&mut self, cx: &mut Cx, shell_id: &str) {
         let target = if shell_id.is_empty() {
             DEFAULT_SHELL_ID

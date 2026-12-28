@@ -429,19 +429,26 @@ script_mod! {
                             btn_bubble := CollieIconBtn{ visible: false text: "\u{f075}" }
                             btn_keys := CollieIconBtn{ text: "\u{f084}" }
                             btn_replies := CollieIconBtn{ text: "\u{f0e7}" }
-                            btn_themes := CollieIconBtn{ text: "\u{f1fc}" }
+                            btn_themes := CollieIconBtn{ text: "\u{f013}" }
                             btn_add_pc := ColliePrimaryBtn{ text: "\u{f067} pc" }
                             btn_disconnect := CollieIconBtn{ visible: false text: "\u{f00d}" }
                         }
                         top_divider := CollieHairline{}
 
-                        // Subtle 1-line status strip (errors / feedback)
+                        // Subtle 1-line status strip (errors / feedback + optional Undo close)
                         status_strip := SolidView{
                             visible: false
                             width: Fill height: Fit
+                            flow: Right align: Align{y: 0.5}
                             padding: Inset{top: 5 bottom: 5 left: 10 right: 10}
+                            spacing: 8
                             draw_bg.color: #080809
                             status_label := CollieMuted{ width: Fill text: "" }
+                            status_undo_btn := CollieBtn{
+                                visible: false
+                                padding: Inset{top: 2 bottom: 2 left: 8 right: 8}
+                                text: "undo"
+                            }
                         }
 
                         // 1-tap SSH TOFU host-key verification card
@@ -636,7 +643,7 @@ script_mod! {
                                     pc_new_session_btn := CollieBtn{
                                         visible: false
                                         padding: Inset{top: 3 bottom: 3 left: 7 right: 7}
-                                        text: "\u{f067} harness"
+                                        text: "\u{f067}"
                                     }
                                 }
                                 home_space_bar := ScrollXView{
@@ -742,6 +749,18 @@ script_mod! {
                                 flow: Right width: Fill height: Fill
                                 terminal := TerminalView{}
                                 scrubber := EdgeScrubber{}
+                            }
+
+                            scroll_bottom_bar := SolidView{
+                                visible: false
+                                width: Fill height: Fit
+                                flow: Right align: Align{x: 1.0 y: 0.5}
+                                padding: Inset{top: 3 bottom: 3 left: 8 right: 8}
+                                draw_bg.color: #080809
+                                scroll_bottom_btn := CollieBtn{
+                                    padding: Inset{top: 3 bottom: 3 left: 10 right: 10}
+                                    text: "\u{2193} bottom"
+                                }
                             }
 
                             CollieHairline{}
@@ -1314,6 +1333,8 @@ struct App {
     #[rust]
     confirm_close_session: bool,
     #[rust]
+    undo_close: Option<(usize, SessionItem)>,
+    #[rust]
     pending_close_session_idx: Option<usize>,
     #[rust]
     pending_close_dont_ask: bool,
@@ -1481,6 +1502,34 @@ impl AppMain for App {
 
 impl MatchEvent for App {
     fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        if self.ui.button(cx, ids!(status_undo_btn)).clicked(actions) {
+            if let Some((orig_idx, mut item)) = self.undo_close.take() {
+                self.closed_session_ids.remove(&item.id);
+                if item.pinned {
+                    self.manual_pins.insert(item.id.clone(), true);
+                } else {
+                    item.pinned = false;
+                }
+                let insert_at = orig_idx.min(self.sessions.len());
+                self.sessions.insert(insert_at, item);
+                self.ui.button(cx, ids!(status_undo_btn)).set_visible(cx, false);
+                self.set_status(cx, Some("Session restored."));
+                self.sync_home_and_scrubber(cx);
+                self.sync_top_bar(cx);
+            }
+            return;
+        }
+        if self.ui.button(cx, ids!(scroll_bottom_btn)).clicked(actions) {
+            if let Some(mut term) = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow_mut::<TerminalView>()
+            {
+                term.scroll_to_bottom(cx);
+            }
+            self.ui.view(cx, ids!(scroll_bottom_bar)).set_visible(cx, false);
+            return;
+        }
         // Persistent top-bar navigation
         if self.ui.button(cx, ids!(collie_home)).clicked(actions) {
             self.go_home(cx);
@@ -2575,7 +2624,7 @@ impl App {
         self.detected_harnesses = default_harnesses();
         self.herdr_summary = "plain ssh · herdr off".into();
         self.form_qr_autosend = true;
-        self.confirm_close_session = true;
+        self.confirm_close_session = false;
         self.safe_insets = cx.display_context.safe_area_insets;
         self.sync_system_dark(cx);
         self.maybe_load_persisted_state(cx);
@@ -3682,6 +3731,7 @@ impl App {
         }
         let was_active = idx == self.active_session_idx;
         let item = self.sessions.remove(idx);
+        self.undo_close = Some((idx, item.clone()));
         self.manual_pins.insert(item.id.clone(), false);
         self.closed_session_ids.insert(item.id.clone());
         if let Some(mut term) = self
@@ -3698,6 +3748,7 @@ impl App {
         if self.active_session_idx >= self.sessions.len() {
             self.active_session_idx = self.sessions.len().saturating_sub(1);
         }
+        self.ui.button(cx, ids!(status_undo_btn)).set_visible(cx, true);
         self.set_status(cx, Some(&format!("Closed \"{}\".", item.title)));
         self.sync_home_and_scrubber(cx);
         self.sync_top_bar(cx);
@@ -4478,39 +4529,28 @@ impl App {
                 let mut dot_w = self.ui.widget(cx, dot_id);
                 script_apply_eval!(cx, dot_w, { draw_bg +: { color: #(dc) } });
 
-                let pin_mark = if item.herdr_pinned { "\u{f08d} " } else { "" };
                 self.ui
                     .button(cx, open_id)
-                    .set_text(cx, &format!("{pin_mark}{} [{}]", item.title, item.harness));
+                    .set_text(cx, &item.title);
                 let mut open_w = self.ui.widget(cx, open_id);
                 script_apply_eval!(cx, open_w, { draw_text +: { color: #(pal.text) } });
 
-                let kind_tag = if item.herdr_terminal_id.is_some() {
-                    "herdr"
+                let meta_text = if item.herdr_terminal_id.is_some() {
+                    format!("{} · {}", item.workspace, item.status.label())
                 } else {
-                    "ssh"
+                    item.workspace.clone()
                 };
-                self.ui.label(cx, meta_id).set_text(
-                    cx,
-                    &format!("{} · {} · {}", item.workspace, kind_tag, item.status.label()),
-                );
+                self.ui.label(cx, meta_id).set_text(cx, &meta_text);
                 let mut meta_w = self.ui.widget(cx, meta_id);
                 script_apply_eval!(cx, meta_w, { draw_text +: { color: #(pal.muted) } });
 
                 let pin_btn = self.ui.button(cx, pin_id);
-                pin_btn.set_text(
-                    cx,
-                    if item.pinned {
-                        "\u{f08d} pinned"
-                    } else {
-                        "\u{f067} pin"
-                    },
-                );
+                pin_btn.set_text(cx, nf::PIN);
                 let mut pin_w = self.ui.widget(cx, pin_id);
                 let (bg, fg, bc) = if item.pinned {
-                    (pal.surface3, pal.accent, pal.accent)
+                    (pal.accent, pal.accent_fg, pal.accent)
                 } else {
-                    (pal.surface, pal.muted, pal.border)
+                    (pal.surface, pal.muted, pal.border_hi)
                 };
                 script_apply_eval!(cx, pin_w, {
                     draw_bg +: { color: #(bg), border_color: #(bc) }
@@ -5501,21 +5541,13 @@ impl App {
         }
 
         if is_new {
-            let installed_count = self
-                .detected_harnesses
-                .iter()
-                .filter(|h| h.installed && h.id != "sh")
-                .count();
             self.ui.label(cx, ids!(harness_title)).set_text(
                 cx,
-                &format!("{} launch new harness / shell", nf::TERMINAL),
+                &format!("{} new session", nf::TERMINAL),
             );
-            self.ui.label(cx, ids!(harness_sub)).set_text(
-                cx,
-                &format!(
-                    "{host} · {installed_count} agent harness(es) detected · tap to launch"
-                ),
-            );
+            self.ui
+                .label(cx, ids!(harness_sub))
+                .set_text(cx, &format!("{host}"));
             let hr_ids: [&[LiveId]; 6] = [
                 ids!(hr_0),
                 ids!(hr_1),
@@ -5526,23 +5558,15 @@ impl App {
             ];
             for (idx, hr_id) in hr_ids.iter().enumerate() {
                 let btn = self.ui.button(cx, hr_id);
-                if let Some(h) = self.detected_harnesses.get(idx) {
-                    let (icon, badge) = if h.installed {
-                        (nf::CHECK, "installed")
-                    } else {
-                        (nf::TERMINAL, "try launch")
-                    };
-                    btn.set_text(cx, &format!("{icon}  {} [{}] · {badge}", h.name, h.binary));
+                if let Some(h) = self.detected_harnesses.get(idx)
+                    && h.installed
+                {
+                    btn.set_text(cx, &format!("{}  {}", nf::TERMINAL, h.name));
                     btn.set_visible(cx, true);
                     let mut w = self.ui.widget(cx, hr_id);
-                    let (bg, fg, bc) = if h.installed {
-                        (pal.surface2, pal.text, pal.border_hi)
-                    } else {
-                        (pal.bg, pal.muted, pal.border)
-                    };
                     script_apply_eval!(cx, w, {
-                        draw_bg +: { color: #(bg), border_color: #(bc) }
-                        draw_text +: { color: #(fg) }
+                        draw_bg +: { color: #(pal.surface2), border_color: #(pal.border_hi) }
+                        draw_text +: { color: #(pal.text) }
                     });
                 } else {
                     btn.set_visible(cx, false);
@@ -5827,6 +5851,15 @@ impl App {
         if mods_changed {
             self.sync_modifier_labels(cx);
         }
+        let scrolled_up = self.screen == Some(Screen::Terminal)
+            && self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow::<TerminalView>()
+                .is_some_and(|t| t.is_scrolled_up());
+        self.ui
+            .view(cx, ids!(scroll_bottom_bar))
+            .set_visible(cx, scrolled_up);
 
         // Auto-close any shell that exited cleanly while SSH stayed Ready (e.g. `exit` / Ctrl+D).
         for tid in closed_shell_ids {

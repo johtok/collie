@@ -122,7 +122,7 @@ pub struct CollieStore {
     pub last_session_id: Option<String>,
     #[serde(default)]
     pub active_tunnel_targets: Vec<String>,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub confirm_close_session: bool,
 }
 
@@ -142,7 +142,7 @@ impl Default for CollieStore {
             auto_connect_pc_id: None,
             last_session_id: None,
             active_tunnel_targets: Vec::new(),
-            confirm_close_session: true,
+            confirm_close_session: false,
         }
     }
 }

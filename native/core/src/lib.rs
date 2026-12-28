@@ -1023,6 +1023,20 @@ impl Session {
             return Err("SSH is not connected.");
         }
         let remote_url = normalize_tunnel_target(target)?;
+        // Reuse an already-active tunnel for the same full-port origin.
+        if let Some(existing) = self
+            .state
+            .tunnels
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|t| normalize_tunnel_target(&t.remote_url).ok().as_deref() == Some(remote_url.as_str()))
+            .cloned()
+        {
+            *self.state.tunnel_event.lock().unwrap() = Some(TunnelEvent::Opened(existing));
+            (self.state.wake)();
+            return Ok(remote_url);
+        }
         let runtime_handle = native_runtime_handle().map_err(|_| "Could not initialize SSH.")?;
         let worker = self.runtime.clone();
         let state = self.state.clone();
