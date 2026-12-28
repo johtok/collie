@@ -188,10 +188,10 @@ impl HostRuntime {
                             error: None,
                             snapshot: Some(snapshot),
                         },
-                        Err(err) => HostStateSnapshot {
+                        Err(_) => HostStateSnapshot {
                             revision: rev,
                             freshness: HostFreshness::Unavailable,
-                            error: Some(err),
+                            error: Some("no herdr found".into()),
                             snapshot: None,
                         },
                     },

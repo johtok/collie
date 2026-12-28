@@ -4462,12 +4462,16 @@ impl App {
                 .and_then(|i| self.saved_pcs.get(i))
                 .map(SavedPc::display_name)
                 .unwrap_or(self.configured_host.as_str());
+            let header_text = if self.herdr_summary.contains("unavailable")
+                || self.herdr_summary.contains("no herdr")
+            {
+                format!("{} · no herdr (plain ssh)", conn_name.to_uppercase())
+            } else {
+                format!("{} · {}", conn_name.to_uppercase(), self.sessions.len())
+            };
             self.ui
                 .label(cx, ids!(pc_herdr_status))
-                .set_text(
-                    cx,
-                    &format!("{} · {}", conn_name.to_uppercase(), self.sessions.len()),
-                );
+                .set_text(cx, &header_text);
             self.ui
                 .button(cx, ids!(pc_tunnels_btn))
                 .set_visible(cx, ssh_status == Some(Status::Ready));
@@ -6168,6 +6172,7 @@ impl App {
         }
 
         if let Some(snap) = herdr_snap {
+            let herdr_unavailable = snap.freshness == collie_core::HostFreshness::Unavailable;
             let prev_active_id = self
                 .sessions
                 .get(self.active_session_idx)
@@ -6262,6 +6267,15 @@ impl App {
                 self.herdr_initial_attached = true;
                 self.active_session_idx = idx;
                 self.activate_selected_shell(cx);
+            } else if !self.herdr_initial_attached && herdr_unavailable {
+                self.herdr_initial_attached = true;
+                self.active_session_idx = 0;
+                self.activate_selected_shell(cx);
+                self.set_status(
+                    cx,
+                    Some("No Herdr available — opened plain SSH shell."),
+                );
+                self.set_screen(cx, Screen::Terminal);
             } else if let Some(prev_id) = prev_active_id
                 && let Some(pos) = self.sessions.iter().position(|s| s.id == prev_id)
             {
