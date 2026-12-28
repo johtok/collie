@@ -131,11 +131,11 @@ script_mod! {
     }
 
     let CollieIconBtn = CollieBtn{
-        width: 30.0 height: 30.0
+        width: 40.0 height: 40.0
         align: Align{x: 0.5 y: 0.5}
         padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
         draw_text +: {
-            text_style: collie_font{font_size: 11.5}
+            text_style: collie_font{font_size: 13.5}
         }
     }
 
@@ -154,7 +154,8 @@ script_mod! {
     }
 
     let CollieFilterChip = CollieBtn{
-        padding: Inset{top: 5 bottom: 5 left: 10 right: 10}
+        height: 38.0
+        padding: Inset{top: 0 bottom: 0 left: 13 right: 13}
         draw_bg +: {
             color: #080809
             border_color: #1e2024
@@ -166,7 +167,8 @@ script_mod! {
     }
 
     let CollieQuickChip = CollieBtn{
-        padding: Inset{top: 9 bottom: 9 left: 13 right: 13}
+        width: 42.0 height: 40.0
+        padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
         draw_bg +: {
             color: #080809
             border_color: #1e2024
@@ -194,7 +196,7 @@ script_mod! {
     }
 
     let CollieEkKey = CollieBtn{
-        width: Fill height: 32.0
+        width: Fill height: 36.0
         align: Align{x: 0.5 y: 0.5}
         padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
         draw_bg +: {
@@ -283,8 +285,9 @@ script_mod! {
                 }
             }
             pin_btn := CollieBtn{
-                padding: Inset{top: 3 bottom: 3 left: 6 right: 6}
-                draw_text.text_style: collie_font{font_size: 9.5}
+                width: 38.0 height: 38.0
+                padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                draw_text.text_style: collie_font{font_size: 13.0}
                 text: "\u{f08d} active"
             }
         }
@@ -312,8 +315,17 @@ script_mod! {
                     text: "user@host:22 · key"
                 }
             }
-            edit_btn := CollieBtn{ text: "\u{f013}" }
-            connect_btn := ColliePrimaryBtn{ text: "\u{f120} connect" }
+            edit_btn := CollieBtn{
+                width: 38.0 height: 38.0
+                padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                draw_text.text_style: collie_font{font_size: 13.0}
+                text: "\u{f013}"
+            }
+            connect_btn := ColliePrimaryBtn{
+                height: 38.0
+                padding: Inset{top: 0 bottom: 0 left: 12 right: 12}
+                text: "\u{f120} connect"
+            }
         }
     }
 
@@ -400,7 +412,7 @@ script_mod! {
                             draw_bg.color: #000000
 
                             View{
-                                width: 38.0 height: 30.0
+                                width: 40.0 height: 40.0
                                 flow: Overlay
                                 align: Align{x: 0.5 y: 0.5}
                                 collie_home := CollieBtn{
@@ -423,22 +435,24 @@ script_mod! {
                             ctx_dot := StatusDot{ visible: false }
                             ctx_host := CollieBtn{
                                 visible: false
-                                padding: Inset{top: 3 bottom: 3 left: 6 right: 6}
+                                height: 36.0
+                                padding: Inset{top: 0 bottom: 0 left: 10 right: 10}
                                 text: "host"
                             }
                             ctx_session_btn := CollieBtn{
                                 visible: false
-                                width: Fill height: Fit
+                                width: Fill height: 38.0
                                 align: Align{x: 0.0 y: 0.5}
-                                padding: Inset{top: 4 bottom: 4 left: 4 right: 4}
+                                padding: Inset{top: 0 bottom: 0 left: 6 right: 6}
                                 draw_bg +: { color: #0000 color_hover: #0000 color_down: #0000 border_size: 0.0 }
-                                draw_text.text_style: collie_font{font_size: 10.5}
+                                draw_text.text_style: collie_font{font_size: 11.0}
                                 text: "ssh-shell [sh]"
                             }
                             ctx_net_badge := CollieBtn{
                                 visible: false
-                                padding: Inset{top: 2 bottom: 2 left: 5 right: 5}
-                                draw_text.text_style: collie_font{font_size: 9.0}
+                                width: 36.0 height: 36.0
+                                padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                                draw_text.text_style: collie_font{font_size: 11.0}
                                 text: "\u{f012}"
                             }
                             ctx_title := CollieLabel{
@@ -453,7 +467,11 @@ script_mod! {
                             btn_keys := CollieIconBtn{ visible: false text: "\u{f084}" }
                             btn_replies := CollieIconBtn{ visible: false text: "\u{f0e7}" }
                             btn_themes := CollieIconBtn{ text: "\u{f013}" }
-                            btn_add_pc := ColliePrimaryBtn{ text: "\u{f067} pc" }
+                            btn_add_pc := ColliePrimaryBtn{
+                                height: 40.0
+                                padding: Inset{top: 0 bottom: 0 left: 12 right: 12}
+                                text: "\u{f067} pc"
+                            }
                             btn_disconnect := CollieIconBtn{ visible: false text: "\u{f00d}" }
                         }
                         top_divider := CollieHairline{}
@@ -469,7 +487,8 @@ script_mod! {
                             status_label := CollieMuted{ width: Fill text: "" }
                             status_undo_btn := CollieBtn{
                                 visible: false
-                                padding: Inset{top: 2 bottom: 2 left: 8 right: 8}
+                                height: 34.0
+                                padding: Inset{top: 0 bottom: 0 left: 12 right: 12}
                                 text: "undo"
                             }
                         }
@@ -531,14 +550,19 @@ script_mod! {
                                         width: Fill
                                         text: "\u{f0e8} active windows & spaces"
                                     }
-                                    harness_cancel := CollieBtn{ text: "\u{f00d}" }
+                                    harness_cancel := CollieBtn{
+                                        width: 38.0 height: 38.0
+                                        padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                                        draw_text.text_style: collie_font{font_size: 13.0}
+                                        text: "\u{f00d}"
+                                    }
                                 }
                                 View{
-                                    flow: Right width: Fill height: Fit spacing: 4
-                                    browser_tab_pinned := CollieBtn{ width: Fill text: "\u{f08d} pin" }
-                                    browser_tab_spaces := CollieBtn{ width: Fill text: "\u{f0e8} spaces" }
-                                    browser_tab_tunnels := CollieBtn{ width: Fill text: "\u{f0ac} port" }
-                                    browser_tab_new := CollieBtn{ width: Fill text: "\u{f067} new" }
+                                    flow: Right width: Fill height: Fit spacing: 5
+                                    browser_tab_pinned := CollieBtn{ width: Fill height: 38.0 text: "\u{f08d} pin" }
+                                    browser_tab_spaces := CollieBtn{ width: Fill height: 38.0 text: "\u{f0e8} spaces" }
+                                    browser_tab_tunnels := CollieBtn{ width: Fill height: 38.0 text: "\u{f0ac} port" }
+                                    browser_tab_new := CollieBtn{ width: Fill height: 38.0 text: "\u{f067} new" }
                                 }
                                 harness_sub := CollieMuted{
                                     width: Fill
@@ -547,7 +571,7 @@ script_mod! {
                                 // Herdr Spaces filter chips (shown on Spaces tab)
                                 browser_space_bar := ScrollXView{
                                     visible: false
-                                    width: Fill height: 36.0
+                                    width: Fill height: 44.0
                                     flow: Right align: Align{y: 0.5}
                                     spacing: 5
                                     bs_all := CollieFilterChip{ text: "all spaces" }
@@ -585,7 +609,7 @@ script_mod! {
                                     }
                                     tunnel_ports_bar := ScrollXView{
                                         visible: false
-                                        width: Fill height: 36.0
+                                        width: Fill height: 44.0
                                         flow: Right align: Align{y: 0.5}
                                         spacing: 5
                                         tp_0 := CollieFilterChip{ visible: false text: "" }
@@ -671,7 +695,7 @@ script_mod! {
                                 }
                                 home_space_bar := ScrollXView{
                                     visible: false
-                                    width: Fill height: 38.0
+                                    width: Fill height: 46.0
                                     flow: Right align: Align{y: 0.5}
                                     padding: Inset{top: 4 bottom: 4 left: 8 right: 8}
                                     spacing: 6
@@ -781,7 +805,8 @@ script_mod! {
                                     flow: Right align: Align{x: 1.0 y: 1.0}
                                     padding: Inset{top: 0 bottom: 8 left: 0 right: 24}
                                     scroll_bottom_btn := CollieBtn{
-                                        padding: Inset{top: 4 bottom: 4 left: 10 right: 10}
+                                        height: 38.0
+                                        padding: Inset{top: 0 bottom: 0 left: 14 right: 14}
                                         text: "\u{2193} bottom"
                                     }
                                 }
