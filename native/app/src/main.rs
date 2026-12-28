@@ -3596,16 +3596,13 @@ impl App {
             self.set_screen(cx, Screen::Terminal);
             return;
         }
-        // Park the currently active host so multiple hosts remain connected simultaneously.
-        self.park_active_host(cx);
-        self.active_pc_idx = Some(idx);
-        self.editing_pc_idx = Some(idx);
-        self.persist_state(cx);
         let pc = self.saved_pcs[idx].clone();
         self.populate_form_from_pc(cx, &pc);
         let needs_target_pw = !pc.use_key;
         let needs_jump_pw = pc.jump.as_ref().is_some_and(|j| !j.use_key);
         if needs_target_pw || needs_jump_pw {
+            self.active_pc_idx = Some(idx);
+            self.editing_pc_idx = Some(idx);
             self.sync_configured_from_active_pc();
             self.ui.button(cx, ids!(add_pc_delete)).set_visible(cx, true);
             self.navigate_to(cx, Screen::AddPc);
@@ -3618,6 +3615,11 @@ impl App {
             );
             return;
         }
+        // Only park the currently active host once we are actually starting the new connection.
+        self.park_active_host(cx);
+        self.active_pc_idx = Some(idx);
+        self.editing_pc_idx = Some(idx);
+        self.persist_state(cx);
         self.set_status(
             cx,
             Some(&format!("Connecting to {}…", pc.display_name())),
