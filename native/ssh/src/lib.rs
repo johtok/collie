@@ -356,6 +356,54 @@ impl HostRuntime {
         exec_command(&session, command, timeout).await
     }
 
+    /// Upload raw bytes (e.g. a picked photo/screenshot) to a remote file over SSH.
+    /// Returns the created remote path so it can be pasted directly into an agent chat.
+    pub async fn upload_remote_file(
+        &self,
+        remote_path: &str,
+        bytes: &[u8],
+    ) -> Result<String, HostRuntimeError> {
+        let session = self
+            .session
+            .lock()
+            .await
+            .clone()
+            .ok_or_else(|| HostRuntimeError::RuntimeDisconnected("SSH not connected.".into()))?;
+        let quoted = herdr::shell_quote(remote_path);
+        let cmd = format!("cat > {quoted}");
+        let mut channel = {
+            let guard = session.lock().await;
+            guard
+                .channel_open_session()
+                .await
+                .map_err(|e| HostRuntimeError::SshTransportFailure(e.to_string()))?
+        };
+        channel
+            .exec(true, cmd)
+            .await
+            .map_err(|e| HostRuntimeError::SshTransportFailure(e.to_string()))?;
+        for chunk in bytes.chunks(16 * 1024) {
+            channel
+                .data(chunk)
+                .await
+                .map_err(|e| HostRuntimeError::SshTransportFailure(e.to_string()))?;
+        }
+        channel
+            .eof()
+            .await
+            .map_err(|e| HostRuntimeError::SshTransportFailure(e.to_string()))?;
+        while let Some(msg) = channel.wait().await {
+            if let ChannelMsg::ExitStatus { exit_status } = msg
+                && exit_status != 0
+            {
+                return Err(HostRuntimeError::SshTransportFailure(format!(
+                    "Upload failed (exit {exit_status})"
+                )));
+            }
+        }
+        Ok(remote_path.to_owned())
+    }
+
     pub async fn open_local_port_forward(
         &self,
         key: String,

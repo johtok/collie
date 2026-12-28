@@ -154,6 +154,41 @@ pub fn open_battery_settings() -> Result<(), String> {
     unsafe { android_impl::open_battery_settings() }
 }
 
+/// Read an image selected by the platform file picker.
+/// Returns `(ext, bytes)`. On Android, reads `content://` URIs via `ContentResolver`.
+#[cfg(not(target_os = "android"))]
+pub fn read_picked_image_uri(uri_or_path: &str, max_bytes: usize) -> Result<(String, Vec<u8>), String> {
+    let path = std::path::Path::new(uri_or_path);
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("png")
+        .to_owned();
+    let bytes = std::fs::read(path).map_err(|e| format!("Could not read image: {e}"))?;
+    if bytes.len() > max_bytes {
+        return Err("Image is larger than 20 MB.".into());
+    }
+    Ok((ext, bytes))
+}
+
+#[cfg(target_os = "android")]
+pub fn read_picked_image_uri(uri_or_path: &str, max_bytes: usize) -> Result<(String, Vec<u8>), String> {
+    if !uri_or_path.starts_with("content://") {
+        let path = std::path::Path::new(uri_or_path);
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("png")
+            .to_owned();
+        let bytes = std::fs::read(path).map_err(|e| format!("Could not read image: {e}"))?;
+        if bytes.len() > max_bytes {
+            return Err("Image is larger than 20 MB.".into());
+        }
+        return Ok((ext, bytes));
+    }
+    unsafe { android_impl::read_content_uri(uri_or_path, max_bytes) }
+}
+
 #[cfg(not(target_os = "android"))]
 pub fn post_session_bubble(
     _shortcut_id: &str,
@@ -1744,6 +1779,153 @@ mod android_impl {
                 )?;
                 Ok(())
             })
+        }
+    }
+
+    pub unsafe fn read_content_uri(
+        uri_str: &str,
+        max_bytes: usize,
+    ) -> Result<(String, Vec<u8>), String> {
+        unsafe {
+            with_jni_env(|env, activity| read_content_uri_with_env(env, activity, uri_str, max_bytes))
+        }
+    }
+
+    unsafe fn read_content_uri_with_env(
+        env: *mut jni::JNIEnv,
+        activity: jni::jobject,
+        uri_str: &str,
+        max_bytes: usize,
+    ) -> Result<(String, Vec<u8>), String> {
+        unsafe {
+            let fns = &**env;
+            if (fns.PushLocalFrame.unwrap())(env, 32) != 0 {
+                let _ = check_exc(env, "PushLocalFrame(content)");
+                return Err("JNI local frame exhausted.".into());
+            }
+            let result = (|| -> Result<(String, Vec<u8>), String> {
+                let act_cls = (fns.GetObjectClass.unwrap())(env, activity);
+                check_exc(env, "GetObjectClass(activity)")?;
+                let get_cr = get_mid(
+                    env,
+                    act_cls,
+                    "getContentResolver",
+                    "()Landroid/content/ContentResolver;",
+                )?;
+                let cr = call_obj(env, activity, get_cr, &[], "getContentResolver")?;
+                let cr_cls = (fns.GetObjectClass.unwrap())(env, cr);
+                check_exc(env, "GetObjectClass(ContentResolver)")?;
+
+                let uri_jstr = jstr(env, uri_str)?;
+                let uri_cls = find_class(env, "android/net/Uri")?;
+                let parse_mid = get_smid(
+                    env,
+                    uri_cls,
+                    "parse",
+                    "(Ljava/lang/String;)Landroid/net/Uri;",
+                )?;
+                let uri_obj = call_static_obj(
+                    env,
+                    uri_cls,
+                    parse_mid,
+                    &[j_obj(uri_jstr)],
+                    "Uri.parse",
+                )?;
+
+                // Detect extension from MIME type if available.
+                let mut ext = "png".to_owned();
+                if let Ok(get_type) = get_mid(
+                    env,
+                    cr_cls,
+                    "getType",
+                    "(Landroid/net/Uri;)Ljava/lang/String;",
+                ) && let Ok(mime_obj) =
+                    call_obj(env, cr, get_type, &[j_obj(uri_obj)], "ContentResolver.getType")
+                    && !mime_obj.is_null()
+                {
+                    let chars =
+                        (fns.GetStringUTFChars.unwrap())(env, mime_obj, std::ptr::null_mut());
+                    if !chars.is_null() {
+                        let mime = std::ffi::CStr::from_ptr(chars)
+                            .to_string_lossy()
+                            .to_ascii_lowercase();
+                        (fns.ReleaseStringUTFChars.unwrap())(env, mime_obj, chars);
+                        ext = match mime.as_str() {
+                            "image/jpeg" | "image/jpg" => "jpg",
+                            "image/webp" => "webp",
+                            "image/gif" => "gif",
+                            "image/bmp" => "bmp",
+                            "image/heic" | "image/heif" => "heic",
+                            _ => "png",
+                        }
+                        .to_owned();
+                    }
+                }
+
+                let open_mid = get_mid(
+                    env,
+                    cr_cls,
+                    "openInputStream",
+                    "(Landroid/net/Uri;)Ljava/io/InputStream;",
+                )?;
+                let stream = call_obj(
+                    env,
+                    cr,
+                    open_mid,
+                    &[j_obj(uri_obj)],
+                    "ContentResolver.openInputStream",
+                )?;
+                if stream.is_null() {
+                    return Err("Could not open selected image.".into());
+                }
+                let stream_cls = (fns.GetObjectClass.unwrap())(env, stream);
+                check_exc(env, "GetObjectClass(InputStream)")?;
+                let read_mid = get_mid(env, stream_cls, "read", "([B)I")?;
+                let close_mid = get_mid(env, stream_cls, "close", "()V")?;
+
+                let chunk_len: i32 = 64 * 1024;
+                let jbuf = (fns.NewByteArray.unwrap())(env, chunk_len);
+                check_exc(env, "NewByteArray")?;
+                if jbuf.is_null() {
+                    let _ = call_void(env, stream, close_mid, &[], "InputStream.close");
+                    return Err("Could not allocate read buffer.".into());
+                }
+
+                let mut bytes = Vec::new();
+                let mut tmp = vec![0i8; chunk_len as usize];
+                loop {
+                    let n = call_int(
+                        env,
+                        stream,
+                        read_mid,
+                        &[j_obj(jbuf as jni::jobject)],
+                        "InputStream.read",
+                    );
+                    let n = match n {
+                        Ok(n) => n,
+                        Err(e) => {
+                            let _ = call_void(env, stream, close_mid, &[], "InputStream.close");
+                            return Err(e);
+                        }
+                    };
+                    if n <= 0 {
+                        break;
+                    }
+                    if bytes.len() + n as usize > max_bytes {
+                        let _ = call_void(env, stream, close_mid, &[], "InputStream.close");
+                        return Err("Image is larger than 20 MB.".into());
+                    }
+                    (fns.GetByteArrayRegion.unwrap())(env, jbuf, 0, n, tmp.as_mut_ptr());
+                    bytes.extend(tmp[..n as usize].iter().map(|&b| b as u8));
+                }
+                let _ = call_void(env, stream, close_mid, &[], "InputStream.close");
+                if bytes.is_empty() {
+                    return Err("Selected image is empty.".into());
+                }
+                Ok((ext, bytes))
+            })();
+            (fns.PopLocalFrame.unwrap())(env, std::ptr::null_mut());
+            result
         }
     }
 }

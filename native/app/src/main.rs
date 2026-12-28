@@ -892,6 +892,7 @@ script_mod! {
                                         ek_rbrack := CollieEkKey{ text: "]" }
                                         ek_lbrace := CollieEkKey{ text: "{" }
                                         ek_rbrace := CollieEkKey{ text: "}" }
+                                        ek_img_btn := CollieEkKey{ text: "\u{f03e}" }
                                         zoom_out_btn := CollieEkKey{ visible: false text: "\u{f010}" }
                                         zoom_in_btn := CollieEkKey{ visible: false text: "\u{f00e}" }
                                     }
@@ -1308,6 +1309,8 @@ struct App {
     #[rust]
     pending_keygen: Option<KeyGenSlot>,
     #[rust]
+    pending_image_upload: Option<Arc<Mutex<Option<Result<String, String>>>>>,
+    #[rust]
     trusted_hosts: HashMap<(String, u16), String>,
     #[rust]
     pending_tofu: Option<HostKeyPrompt>,
@@ -1545,6 +1548,7 @@ impl AppMain for App {
             }
             Event::Signal => {
                 self.poll_keygen(cx);
+                self.poll_image_upload(cx);
                 self.update_session(cx);
             }
             Event::Clipboard(clip)
@@ -1597,6 +1601,20 @@ impl AppMain for App {
 
 impl MatchEvent for App {
     fn handle_actions(&mut self, cx: &mut Cx, actions: &Actions) {
+        for action in actions {
+            if let Some(makepad_widgets::makepad_platform::file_dialogs::FileDialogAction::FileSelected {
+                id,
+                paths,
+            }) = action.downcast_ref::<makepad_widgets::makepad_platform::file_dialogs::FileDialogAction>()
+                && *id == live_id!(collie_img_upload)
+            {
+                if let Some(path) = paths.first() {
+                    let uri = path.to_string_lossy().into_owned();
+                    self.start_image_upload(cx, uri);
+                }
+                return;
+            }
+        }
         if self.ui.button(cx, ids!(status_undo_btn)).clicked(actions) {
             if let Some((orig_idx, mut item)) = self.undo_close.take() {
                 self.closed_session_ids.remove(&item.id);
@@ -1619,6 +1637,37 @@ impl MatchEvent for App {
             self.ui
                 .view(cx, ids!(ek_extra_wrap))
                 .set_visible(cx, self.ek_expanded);
+            return;
+        }
+        if self.ui.button(cx, ids!(ek_img_btn)).clicked(actions) {
+            let ready = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow::<TerminalView>()
+                .and_then(|term| term.session.as_ref().map(|s| s.status() == Status::Ready))
+                .unwrap_or(false);
+            if !ready {
+                self.set_status(cx, Some("Connect to a PC before uploading an image."));
+                return;
+            }
+            use makepad_widgets::makepad_platform::file_dialogs::FileDialog;
+            let dialog = FileDialog::new()
+                .set_id(live_id!(collie_img_upload))
+                .set_title("Upload image to chat".into())
+                .add_filter(
+                    "Images".into(),
+                    vec![
+                        "png".into(),
+                        "jpg".into(),
+                        "jpeg".into(),
+                        "webp".into(),
+                        "gif".into(),
+                        "bmp".into(),
+                        "heic".into(),
+                    ],
+                );
+            cx.open_select_file_dialog(dialog);
+            self.set_status(cx, Some("Select an image to upload…"));
             return;
         }
         if self.ui.button(cx, ids!(scroll_bottom_btn)).clicked(actions) {
@@ -3640,6 +3689,7 @@ impl App {
             ids!(ek_rbrack),
             ids!(ek_lbrace),
             ids!(ek_rbrace),
+            ids!(ek_img_btn),
             ids!(qr_0),
             ids!(qr_1),
             ids!(qr_2),
@@ -5288,6 +5338,86 @@ impl App {
             *worker_slot.lock().unwrap() = Some(result);
             SignalToUI::set_ui_signal();
         });
+    }
+
+    fn start_image_upload(&mut self, cx: &mut Cx, uri_or_path: String) {
+        let Some((terminal_id, session_ready)) = self
+            .ui
+            .widget(cx, ids!(terminal))
+            .borrow::<TerminalView>()
+            .map(|term| {
+                (
+                    term.active_shell_id.clone(),
+                    term.session.as_ref().is_some_and(|s| s.status() == Status::Ready),
+                )
+            })
+        else {
+            self.set_status(cx, Some("No active terminal to paste image path into."));
+            return;
+        };
+        if !session_ready {
+            self.set_status(cx, Some("Connect to a PC before uploading an image."));
+            return;
+        }
+        let (ext, bytes) = match android_bubbles::read_picked_image_uri(
+            &uri_or_path,
+            collie_core::MAX_IMAGE_UPLOAD_BYTES,
+        ) {
+            Ok(data) => data,
+            Err(err) => {
+                self.set_status(cx, Some(&err));
+                return;
+            }
+        };
+        let slot = Arc::new(Mutex::new(None));
+        self.pending_image_upload = Some(slot.clone());
+        let sent = self
+            .ui
+            .widget(cx, ids!(terminal))
+            .borrow::<TerminalView>()
+            .and_then(|term| {
+                let session = term.session.as_ref()?;
+                let tid = if terminal_id.is_empty() {
+                    collie_core::DEFAULT_SHELL_ID.to_owned()
+                } else {
+                    terminal_id.clone()
+                };
+                Some(session.upload_image_and_insert(tid, &ext, bytes, move |res| {
+                    *slot.lock().unwrap() = Some(res);
+                }))
+            });
+        match sent {
+            Some(Ok(())) => {
+                self.set_status(cx, Some("Uploading image…"));
+            }
+            Some(Err(err)) => {
+                self.pending_image_upload = None;
+                self.set_status(cx, Some(err));
+            }
+            None => {
+                self.pending_image_upload = None;
+                self.set_status(cx, Some("SSH is not connected."));
+            }
+        }
+    }
+
+    fn poll_image_upload(&mut self, cx: &mut Cx) {
+        let finished = self
+            .pending_image_upload
+            .as_ref()
+            .and_then(|slot| slot.lock().unwrap().take());
+        let Some(result) = finished else {
+            return;
+        };
+        self.pending_image_upload = None;
+        match result {
+            Ok(remote_path) => {
+                self.set_status(cx, Some(&format!("Uploaded → {remote_path}")));
+            }
+            Err(err) => {
+                self.set_status(cx, Some(&err));
+            }
+        }
     }
 
     fn poll_keygen(&mut self, cx: &mut Cx) {

@@ -1267,6 +1267,86 @@ impl Session {
     pub fn try_terminal_chunk(&self) -> Option<TerminalChunk> {
         self.receiver.try_recv().ok()
     }
+
+    /// Upload an image/file over SSH to `/tmp/collie-upload-<epoch_ms>.<ext>` and
+    /// insert its remote path (with trailing space, no auto-enter) into `terminal_id`.
+    /// Calls `on_done` on the async worker with `Ok(remote_path)` or `Err(message)`.
+    pub fn upload_image_and_insert<F>(
+        &self,
+        terminal_id: String,
+        ext: &str,
+        bytes: Vec<u8>,
+        on_done: F,
+    ) -> Result<(), &'static str>
+    where
+        F: FnOnce(Result<String, String>) + Send + 'static,
+    {
+        if self.status() != Status::Ready {
+            return Err("SSH is not connected.");
+        }
+        if bytes.is_empty() {
+            return Err("Selected image is empty.");
+        }
+        if bytes.len() > MAX_IMAGE_UPLOAD_BYTES {
+            return Err("Image is larger than 20 MB.");
+        }
+        let runtime_handle = native_runtime_handle().map_err(|_| "Could not initialize SSH.")?;
+        let worker = self.runtime.clone();
+        let state = self.state.clone();
+        let remote_path = build_upload_path(ext);
+        runtime_handle.spawn(async move {
+            let result = worker.upload_remote_file(&remote_path, &bytes).await;
+            let outcome = match result {
+                Ok(path) => {
+                    let insert = format!("{path} ");
+                    let pasted = if let Some(herdr_tid) = terminal_id.strip_prefix(HERDR_TERMINAL_PREFIX) {
+                        worker
+                            .terminal_input(herdr_tid.to_owned(), insert)
+                            .map_err(|_| "Could not send input to Herdr pane.")
+                    } else {
+                        worker
+                            .ssh_shell_input(terminal_id, insert.into_bytes())
+                            .map_err(|_| "SSH could not send input.")
+                    };
+                    match pasted {
+                        Ok(()) => Ok(path),
+                        Err(err) => Err(format!("Uploaded to {path}, but paste failed: {err}")),
+                    }
+                }
+                Err(err) => Err(format!("Image upload failed: {err}")),
+            };
+            on_done(outcome);
+            (state.wake)();
+        });
+        Ok(())
+    }
+}
+
+pub const MAX_IMAGE_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
+
+pub fn sanitize_upload_ext(ext: &str) -> &'static str {
+    let cleaned = ext
+        .trim()
+        .trim_start_matches('.')
+        .to_ascii_lowercase();
+    match cleaned.as_str() {
+        "png" => "png",
+        "jpg" | "jpeg" => "jpg",
+        "webp" => "webp",
+        "gif" => "gif",
+        "bmp" => "bmp",
+        "heic" => "heic",
+        _ => "png",
+    }
+}
+
+pub fn build_upload_path(ext: &str) -> String {
+    let safe_ext = sanitize_upload_ext(ext);
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("/tmp/collie-upload-{ms}.{safe_ext}")
 }
 
 fn parse_public_key(line: &str) -> Option<(&str, &str)> {
@@ -1413,5 +1493,13 @@ mod tests {
         assert!(is_loopback_remote_url("http://[::1]:4000/test"));
         assert!(!is_loopback_remote_url("http://100.92.23.94:8766/collie-v10-arm64.apk"));
         assert!(!is_loopback_remote_url("https://github.com/omacom/omarchy"));
+        assert_eq!(sanitize_upload_ext("PNG"), "png");
+        assert_eq!(sanitize_upload_ext(".jpeg"), "jpg");
+        assert_eq!(sanitize_upload_ext("webp"), "webp");
+        assert_eq!(sanitize_upload_ext("gif"), "gif");
+        assert_eq!(sanitize_upload_ext("../sh;rm -rf /"), "png");
+        let p = build_upload_path(".JPG");
+        assert!(p.starts_with("/tmp/collie-upload-"));
+        assert!(p.ends_with(".jpg"));
     }
 }
