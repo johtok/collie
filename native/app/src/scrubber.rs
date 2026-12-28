@@ -272,15 +272,16 @@ impl Widget for EdgeScrubber {
                     self.hold_start = None;
                     return;
                 }
-                // Only enter reorder mode if held down AND still (<= 10px movement) for 2.5s.
-                let moved = (e.abs.x - self.drag_start_x).abs() > 10.0
-                    || (e.abs.y - self.drag_start_y).abs() > 10.0;
+                // Enter reorder mode after a steady 1.0s hold (<= 14px wobble) so it feels
+                // easy to trigger intentionally without firing during fast scrubbing.
+                let moved = (e.abs.x - self.drag_start_x).abs() > 14.0
+                    || (e.abs.y - self.drag_start_y).abs() > 14.0;
                 if !self.reorder_mode && moved {
                     self.hold_start = None;
                 }
                 let held_long = self
                     .hold_start
-                    .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(2500));
+                    .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(1000));
                 if held_long && !self.reorder_mode {
                     self.reorder_mode = true;
                     self.draw_quad.redraw(cx);
