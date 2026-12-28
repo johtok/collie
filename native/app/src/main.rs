@@ -5616,7 +5616,9 @@ impl App {
                 self.set_status(cx, Some("Connecting…"));
         android_bubbles::set_keep_alive(true);
                 self.back_stack.clear();
-                self.set_screen(cx, Screen::Terminal);
+                self.sync_home_and_scrubber(cx);
+                self.sync_top_bar(cx);
+                self.set_screen(cx, Screen::Home);
             }
             Err(error) => {
                 self.pending_connect = None;
@@ -6921,9 +6923,8 @@ impl App {
                 self.activate_selected_shell(cx);
                 self.set_status(
                     cx,
-                    Some("No Herdr available — opened plain SSH shell."),
+                    Some("No Herdr available — plain SSH shell ready."),
                 );
-                self.set_screen(cx, Screen::Terminal);
             } else if let Some(prev_id) = prev_active_id
                 && let Some(pos) = self.sessions.iter().position(|s| s.id == prev_id)
             {
