@@ -2533,6 +2533,7 @@ impl MatchEvent for App {
             self.home_filter_pinned = false;
             self.active_session_idx = 0;
             self.herdr_summary = "disconnected".into();
+            android_bubbles::set_keep_alive(false);
             self.persist_state(cx);
             self.sync_home_and_scrubber(cx);
             self.set_screen(cx, Screen::Home);
@@ -4758,6 +4759,7 @@ impl App {
                 self.clipboard_request = None;
                 self.last_ssh_result = Some("Connecting");
                 self.set_status(cx, Some("Connecting…"));
+        android_bubbles::set_keep_alive(true);
                 self.back_stack.clear();
                 self.set_screen(cx, Screen::Terminal);
             }
@@ -5840,6 +5842,7 @@ impl App {
         if let Some(ev) = tunnel_event {
             match ev {
                 TunnelEvent::Opened(info) => {
+                    android_bubbles::set_keep_alive(true);
                     self.persist_state(cx);
                     self.open_external_url(cx, &info.local_url);
                 }

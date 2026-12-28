@@ -148,6 +148,14 @@ pub fn is_safe_browser_url(url: &str) -> bool {
 }
 
 #[cfg(not(target_os = "android"))]
+pub fn set_keep_alive(_active: bool) {}
+
+#[cfg(target_os = "android")]
+pub fn set_keep_alive(active: bool) {
+    let _ = unsafe { android_impl::set_wake_lock(active) };
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn post_session_bubble(
     _shortcut_id: &str,
     _title: &str,
@@ -1520,6 +1528,111 @@ mod android_impl {
                     start_activity,
                     &[j_obj(intent)],
                     "Activity.startActivity",
+                )?;
+                Ok(())
+            })
+        }
+    }
+
+    pub unsafe fn set_wake_lock(active: bool) -> Result<(), String> {
+        use std::sync::{Mutex, OnceLock};
+        static LOCK_REF: OnceLock<Mutex<usize>> = OnceLock::new();
+        let slot = LOCK_REF.get_or_init(|| Mutex::new(0));
+        let mut guard = slot
+            .lock()
+            .map_err(|_| "wake lock mutex poisoned".to_owned())?;
+
+        unsafe {
+            with_jni_env(|env, activity| {
+                let fns = &**env;
+                let wl_cls = find_class(env, "android/os/PowerManager$WakeLock")?;
+                if !active {
+                    if *guard != 0 {
+                        let wl = *guard as jni::jobject;
+                        let release = get_mid(env, wl_cls, "release", "()V")?;
+                        let is_held = get_mid(env, wl_cls, "isHeld", "()Z")?;
+                        let held = if let Some(call_b) = fns.CallBooleanMethodA {
+                            call_b(env, wl, is_held, std::ptr::null()) != 0
+                        } else {
+                            false
+                        };
+                        if held {
+                            let _ = call_void(env, wl, release, &[], "WakeLock.release");
+                        }
+                        if let Some(del) = fns.DeleteGlobalRef {
+                            del(env, wl);
+                        }
+                        *guard = 0;
+                    }
+                    return Ok(());
+                }
+
+                if *guard == 0 {
+                    let act_cls =
+                        (fns.GetObjectClass.ok_or("missing GetObjectClass")?)(env, activity);
+                    check_exc(env, "GetObjectClass(activity)")?;
+                    let get_svc = get_mid(
+                        env,
+                        act_cls,
+                        "getSystemService",
+                        "(Ljava/lang/String;)Ljava/lang/Object;",
+                    )?;
+                    let power_str = jstr(env, "power")?;
+                    let pm = call_obj(
+                        env,
+                        activity,
+                        get_svc,
+                        &[j_obj(power_str)],
+                        "getSystemService(power)",
+                    )?;
+                    if pm.is_null() {
+                        return Err("null PowerManager".into());
+                    }
+                    let pm_cls = find_class(env, "android/os/PowerManager")?;
+                    let new_wl = get_mid(
+                        env,
+                        pm_cls,
+                        "newWakeLock",
+                        "(ILjava/lang/String;)Landroid/os/PowerManager$WakeLock;",
+                    )?;
+                    let tag = jstr(env, "collie:ssh-keepalive")?;
+                    // PowerManager.PARTIAL_WAKE_LOCK = 1
+                    let wl = call_obj(
+                        env,
+                        pm,
+                        new_wl,
+                        &[j_int(1), j_obj(tag)],
+                        "PowerManager.newWakeLock",
+                    )?;
+                    if wl.is_null() {
+                        return Err("null WakeLock".into());
+                    }
+                    let ref_counted = get_mid(env, wl_cls, "setReferenceCounted", "(Z)V")?;
+                    let _ = call_void(
+                        env,
+                        wl,
+                        ref_counted,
+                        &[j_bool(false)],
+                        "WakeLock.setReferenceCounted",
+                    );
+                    let new_global = fns.NewGlobalRef.ok_or("missing NewGlobalRef")?;
+                    let global = new_global(env, wl);
+                    if global.is_null() {
+                        return Err("NewGlobalRef returned null".into());
+                    }
+                    *guard = global as usize;
+                }
+
+                let wl = *guard as jni::jobject;
+                let acquire = get_mid(env, wl_cls, "acquire", "(J)V")?;
+                // Safety timeout: 2 hours (ms)
+                let timeout_ms: jni::jlong = 2 * 60 * 60 * 1000;
+                call_void(
+                    env,
+                    wl,
+                    acquire,
+                    &[jni::jvalue { j: timeout_ms }],
+                    "WakeLock.acquire",
                 )?;
                 Ok(())
             })
