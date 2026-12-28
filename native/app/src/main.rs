@@ -14,7 +14,7 @@ mod state;
 mod terminal_view;
 mod theme;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -1283,6 +1283,10 @@ script_mod! {
                                     width: Fill
                                     text: "\u{f240}  Battery settings (Unrestricted)"
                                 }
+                                settings_copy_log_btn := CollieBtn{
+                                    width: Fill
+                                    text: "\u{f0c5}  Copy debug log"
+                                }
                                 CollieMuted{
                                     width: Fill
                                     text: "Swipe left to close, right to pin/unpin. Unrestricted battery helps keep background SSH & tunnels active."
@@ -1372,6 +1376,8 @@ struct App {
     pending_keygen: Option<KeyGenSlot>,
     #[rust]
     pending_image_upload: Option<ImageUploadSlot>,
+    #[rust]
+    event_log: Arc<Mutex<VecDeque<String>>>,
     #[rust]
     trusted_hosts: HashMap<(String, u16), String>,
     #[rust]
@@ -2707,6 +2713,35 @@ impl MatchEvent for App {
             self.keep_screen_on = !self.keep_screen_on;
             self.persist_state(cx);
             self.sync_settings_toggles(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(settings_copy_log_btn)).clicked(actions) {
+            let lines: Vec<String> = self
+                .event_log
+                .lock()
+                .map(|q| q.iter().cloned().collect())
+                .unwrap_or_default();
+            let header = format!(
+                "Collie debug log · host={} · connected={} · sessions={} · parked={}",
+                if self.configured_host.is_empty() {
+                    "none"
+                } else {
+                    self.configured_host.as_str()
+                },
+                self.live_host_indices().len(),
+                self.sessions.len(),
+                self.parked_hosts.len()
+            );
+            let payload = if lines.is_empty() {
+                format!("{header}\n(no events recorded yet)")
+            } else {
+                format!("{header}\n{}", lines.join("\n"))
+            };
+            cx.copy_to_clipboard(&payload);
+            self.set_status(
+                cx,
+                Some(&format!("Copied {} log lines to clipboard.", lines.len())),
+            );
             return;
         }
         if self.ui.button(cx, ids!(battery_opt_btn)).clicked(actions) {
@@ -4329,8 +4364,19 @@ impl App {
         self.sync_top_bar(cx);
         self.persist_state(cx);
         if was_active && self.screen == Some(Screen::Terminal) {
-            cx.hide_text_ime();
-            self.set_screen(cx, Screen::Home);
+            if !self.sessions.is_empty() {
+                self.activate_selected_shell(cx);
+                self.sync_top_bar(cx);
+            } else if let Some(&next_pc) = self.parked_hosts.keys().next()
+                && self.restore_parked_host(cx, next_pc)
+                && !self.sessions.is_empty()
+            {
+                self.activate_selected_shell(cx);
+                self.sync_top_bar(cx);
+            } else {
+                cx.hide_text_ime();
+                self.set_screen(cx, Screen::Home);
+            }
         }
     }
 
@@ -4605,6 +4651,19 @@ impl App {
         let strip = self.ui.view(cx, ids!(status_strip));
         match msg {
             Some(text) if !text.is_empty() => {
+                if let Ok(mut log) = self.event_log.lock() {
+                    let secs = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    let hh = (secs / 3600) % 24;
+                    let mm = (secs / 60) % 60;
+                    let ss = secs % 60;
+                    log.push_back(format!("[{hh:02}:{mm:02}:{ss:02}Z] {text}"));
+                    while log.len() > 200 {
+                        log.pop_front();
+                    }
+                }
                 self.ui.label(cx, ids!(status_label)).set_text(cx, text);
                 strip.set_visible(cx, true);
             }
