@@ -106,6 +106,8 @@ impl EdgeScrubber {
         self.active_index = active_index;
         self.palette = Some(palette);
         self.draw_quad.redraw(cx);
+        self.draw_text.redraw(cx);
+        self.area.redraw(cx);
     }
 
     fn palette(&self) -> Palette {

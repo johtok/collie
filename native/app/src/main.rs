@@ -3685,8 +3685,9 @@ impl App {
         true
     }
 
-    fn poll_parked_hosts(&mut self) {
+    fn poll_parked_hosts(&mut self) -> bool {
         let mut dead = Vec::new();
+        let mut changed = false;
         for (&idx, conn) in &mut self.parked_hosts {
             let status = conn.session.status();
             if !matches!(
@@ -3694,6 +3695,7 @@ impl App {
                 Status::Ready | Status::Connecting | Status::Reconnecting
             ) {
                 dead.push(idx);
+                changed = true;
                 continue;
             }
             for _ in 0..16 {
@@ -3704,13 +3706,41 @@ impl App {
                     term.feed(&chunk.bytes);
                 }
             }
-            // Drain event queues quietly so background channels never backpressure.
-            let _ = conn.session.take_herdr_change();
+            if conn.session.take_herdr_change() {
+                let snap = conn.session.herdr_state();
+                let extra_live: Vec<SessionItem> = conn
+                    .sessions
+                    .iter()
+                    .filter(|s| s.is_live_ssh && s.id != DEFAULT_SHELL_ID)
+                    .cloned()
+                    .collect();
+                let (mut items, spaces, summary) = build_session_items(
+                    &conn.configured_host,
+                    status,
+                    conn.herdr_enabled,
+                    Some(snap),
+                );
+                items.extend(extra_live);
+                for item in &mut items {
+                    if let Some(&pin_override) = conn.manual_pins.get(&item.id) {
+                        item.pinned = pin_override;
+                    }
+                }
+                items.retain(|item| !conn.closed_session_ids.contains(&item.id));
+                conn.sessions = items;
+                conn.herdr_spaces = spaces;
+                conn.herdr_summary = summary;
+                if conn.active_session_idx >= conn.sessions.len() {
+                    conn.active_session_idx = 0;
+                }
+                changed = true;
+            }
             let _ = conn.session.take_tunnel_event();
         }
         for idx in dead {
             self.parked_hosts.remove(&idx);
         }
+        changed
     }
 
     fn connect_or_open_saved_pc(&mut self, cx: &mut Cx, idx: usize) {
@@ -6912,7 +6942,11 @@ impl App {
     }
 
     fn update_session(&mut self, cx: &mut Cx) {
-        self.poll_parked_hosts();
+        let parked_changed = self.poll_parked_hosts();
+        if parked_changed {
+            self.sync_home_and_scrubber(cx);
+            self.sync_top_bar(cx);
+        }
         let mut status_now = None;
         let mut tofu_prompt = None;
         let mut herdr_snap = None;
