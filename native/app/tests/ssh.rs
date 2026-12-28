@@ -129,7 +129,7 @@ impl server::Handler for Fixture {
         let command = std::str::from_utf8(command).unwrap();
         let (code, response) = if self.herdr && command.starts_with("printf %s") {
             (0, "/fixture")
-        } else if self.herdr && command.contains("whip_legacy=herdr") {
+        } else if self.herdr && command.contains("collie_legacy=herdr") {
             (0, "herdr fixture")
         } else {
             (1, "")

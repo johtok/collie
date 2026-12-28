@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem in Whip
+description: Report a reproducible problem in Collie
 title: 'bug: '
 labels:
   - bug
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this form for reproducible problems in Whip on Android, iOS, or iPadOS.
+        Use this form for reproducible problems in Collie on Android, iOS, or iPadOS.
 
         Never include passwords, private keys, Tailnet IP addresses, or sensitive terminal output. Report security problems privately through the repository Security tab.
   - type: checkboxes
@@ -24,7 +24,7 @@ body:
   - type: input
     id: build
     attributes:
-      label: Whip version
+      label: Collie version
       description: Find the version in More → About. Include the commit SHA if available.
       placeholder: 1.9.1, commit abc1234
     validations:
@@ -106,4 +106,4 @@ body:
     id: context
     attributes:
       label: Additional context
-      description: Include whether the equivalent SSH/Herdr command works outside Whip.
+      description: Include whether the equivalent SSH/Herdr command works outside Collie.
