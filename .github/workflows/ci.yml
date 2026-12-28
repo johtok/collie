@@ -1,0 +1,38 @@
+name: Collie CI
+
+on:
+  push:
+    branches: [main, makepad-android]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: collie-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-tests:
+    name: Native Rust tests (collie workspace)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxkbcommon-dev \
+            libasound2-dev libpulse-dev libgl1-mesa-dev libwayland-dev clang lld
+      - name: Run workspace unit & SSH integration tests
+        run: cargo test --workspace --locked
+      - name: Clippy on standalone collie-ssh & collie-terminal
+        run: cargo clippy -p collie-ssh -p collie-terminal --all-targets -- -D warnings

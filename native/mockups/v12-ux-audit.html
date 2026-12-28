@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v12 — Minimal &amp; Ergonomic Mockup</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #08090b;
+    --surface: #111216;
+    --surface2: #181a20;
+    --border: #252831;
+    --border-hi: #3a3f4b;
+    --text: #eceef2;
+    --muted: #8a909d;
+    --accent: #e8ecf2;
+    --accent-fg: #0b0c0e;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --idle: #6b7280;
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --danger-border: rgba(239, 68, 68, 0.55);
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 40px;
+    background: #050608; color: var(--text);
+    font-family: var(--font); font-size: 13px;
+  }
+  header {
+    max-width: 900px; margin: 0 auto 18px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between;
+  }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill-toggle {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .pill-toggle.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+  .grid {
+    max-width: 900px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 22px;
+  }
+  .panel-title { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .phone {
+    width: 100%; max-width: 390px; height: 690px; margin: 0 auto;
+    background: var(--bg); border: 1px solid var(--border-hi); border-radius: 22px;
+    display: flex; flex-direction: column; overflow: hidden; position: relative;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+  }
+  .topbar {
+    display: flex; align-items: center; gap: 6px; padding: 10px;
+    border-bottom: 1px solid var(--border); background: var(--bg);
+  }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 6px; padding: 2px 6px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  .spacer { flex: 1; }
+  .icon-btn {
+    min-width: 34px; min-height: 34px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+    cursor: pointer; position: relative; font: inherit; font-size: 13px;
+  }
+  .icon-btn.compact { min-width: 28px; min-height: 28px; font-size: 13px; }
+  body.show-targets .icon-btn::after,
+  body.show-targets .chip::after,
+  body.show-targets .pin-btn::after {
+    content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: 44px; height: 44px; border: 1px dashed rgba(74, 168, 255, 0.72); border-radius: 6px; pointer-events: none;
+  }
+  .primary-btn {
+    background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent);
+    border-radius: 6px; padding: 6px 10px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .btn {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 11.5px; cursor: pointer;
+  }
+  .danger-btn {
+    background: var(--danger-bg); color: #ff8585; border: 1px solid var(--danger-border);
+    border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .danger-btn:hover { background: var(--danger); color: #fff; }
+  .content { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .card-head {
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+    color: var(--muted); font-size: 11px; display: flex; align-items: center; gap: 6px;
+  }
+  .host-name { color: var(--text); font-weight: 600; }
+  .chips { display: flex; gap: 5px; padding: 7px 10px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .chip {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 6px; padding: 4px 9px; font-size: 10.5px; white-space: nowrap; position: relative; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .swipe-wrap { position: relative; overflow: hidden; border-bottom: 1px solid var(--border); }
+  .swipe-wrap:last-child { border-bottom: none; }
+  .swipe-bg {
+    position: absolute; inset: 0; background: var(--danger); color: #fff;
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 16px;
+    font-size: 11px; font-weight: 600; gap: 6px;
+  }
+  .row {
+    position: relative; background: var(--surface); padding: 11px 10px;
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    transition: transform 0.16s ease; user-select: none; touch-action: pan-y;
+  }
+  .row.dragging { transition: none; }
+  .dot { width: 7px; height: 7px; border-radius: 99px; flex: 0 0 auto; }
+  .dot.working { background: var(--working); }
+  .dot.blocked { background: var(--blocked); box-shadow: 0 0 8px rgba(245,158,11,0.55); }
+  .dot.done { background: var(--done); }
+  .dot.idle { background: var(--idle); }
+  .row-info { flex: 1; min-width: 0; }
+  .row-title { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .pin-btn {
+    background: var(--surface2); border: 1px solid var(--border-hi); color: var(--text);
+    border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 10px; cursor: pointer; position: relative;
+  }
+  .pin-btn.off { background: transparent; border-color: #464c5a; color: #b4bac6; }
+
+  /* Overlay sheets */
+  .scrim {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.62);
+    display: none; align-items: flex-end; padding: 10px; z-index: 20;
+    backdrop-filter: blur(2px);
+  }
+  .scrim.show { display: flex; }
+  .sheet {
+    width: 100%; background: var(--surface); border: 1px solid var(--border-hi);
+    border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 -10px 30px rgba(0,0,0,0.5);
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet-title { font-size: 13px; font-weight: 600; }
+  .sheet-sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .dir-input {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 9px 10px;
+    font: inherit; font-size: 11.5px; outline: none;
+  }
+  .launch-list { display: flex; flex-direction: column; gap: 6px; }
+  .launch-item {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px; padding: 11px 12px;
+    font: inherit; font-size: 12px; display: flex; align-items: center; gap: 10px;
+    cursor: pointer; text-align: left;
+  }
+  .launch-item:hover { border-color: var(--border-hi); background: var(--surface2); }
+  .launch-tag { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+  .toggle-row {
+    display: flex; align-items: center; gap: 8px; padding: 9px 10px;
+    border: 1px solid var(--border-hi); border-radius: 8px; background: var(--bg); cursor: pointer;
+    font-size: 11.5px;
+  }
+  .link-btn {
+    background: none; border: none; color: var(--working); font: inherit; font-size: 11px;
+    padding: 0; cursor: pointer; text-decoration: underline; align-self: flex-start;
+  }
+  .sheet-actions { display: flex; gap: 8px; }
+  .sheet-actions > button { flex: 1; }
+  .toast {
+    position: absolute; left: 10px; right: 10px; bottom: 12px; z-index: 15;
+    background: var(--surface2); border: 1px solid var(--border-hi); border-radius: 9px;
+    padding: 10px 12px; display: none; align-items: center; justify-content: space-between;
+    font-size: 11.5px;
+  }
+  .toast.show { display: flex; }
+
+  /* Terminal */
+  .term-wrap { flex: 1; position: relative; display: flex; background: #000; }
+  .term-body { flex: 1; padding: 10px; font-size: 11px; line-height: 1.48; color: #d7dce2; overflow-y: auto; }
+  .scrubber { width: 12px; border-left: 1px solid var(--border); background: #0c0d10; position: relative; }
+  body.show-targets .scrubber { width: 28px; background: rgba(74,168,255,0.08); border-left: 1px dashed rgba(74,168,255,0.75); }
+  .bottom-pill {
+    position: absolute; right: 20px; bottom: 12px;
+    background: var(--surface2); border: 1px solid var(--border-hi); color: var(--text);
+    border-radius: 99px; padding: 5px 10px; font: inherit; font-size: 10.5px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .dock { border-top: 1px solid var(--border); padding: 6px; display: flex; flex-direction: column; gap: 5px; background: var(--bg); }
+  .qr-row, .ek-row { display: flex; gap: 4px; overflow-x: auto; }
+  .ek {
+    flex: 1; min-width: 38px; text-align: center; padding: 7px 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 10px;
+  }
+  .note { color: var(--muted); font-size: 10.5px; line-height: 1.45; padding: 0 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>=\__) Collie v12 — Minimal &amp; Ergonomic</h1>
+    <div class="sub">Less noise: <b>+</b> overlay (installed only, no status badges), live swipe close, bottom sheets, 44/48dp hit targets.</div>
+  </div>
+  <div class="controls">
+    <button class="pill-toggle" id="btnOpenLaunch">Open + Overlay</button>
+    <button class="pill-toggle" id="btnOpenSheet">Open Close Sheet</button>
+    <button class="pill-toggle" id="btnTargets">Hit Targets</button>
+    <button class="pill-toggle" id="btnReset">Reset</button>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- HOME -->
+  <div>
+    <div class="panel-title">Home · calm list + swipe + overlays</div>
+    <div class="phone">
+      <div class="topbar">
+        <div class="logo">=\__)
+ " "</div>
+        <span style="color:var(--muted);font-size:11px">1/2</span>
+        <div class="spacer"></div>
+        <button class="icon-btn" title="Key Vault">🔑</button>
+        <button class="icon-btn" title="Quick Replies">⚡</button>
+        <button class="icon-btn" title="Settings & Themes">⚙</button>
+        <button class="primary-btn">+ pc</button>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="card-head">
+            <span class="host-name">lappy</span>
+            <div class="spacer"></div>
+            <button class="icon-btn compact" id="btnTunnel" title="Tunnels">🌐</button>
+            <button class="icon-btn compact" id="btnPlusHome" title="New session">+</button>
+          </div>
+          <div class="chips">
+            <span class="chip active">pinned</span>
+            <span class="chip">all</span>
+            <span class="chip">api</span>
+            <span class="chip">ml</span>
+          </div>
+          <div id="sessionList"></div>
+        </div>
+        <div class="note">Swipe left on a row to reveal red <b>close</b>. Tap <b>+</b> for the clean installed-only launcher overlay.</div>
+      </div>
+
+      <!-- INSTALLED-ONLY LAUNCHER OVERLAY -->
+      <div class="scrim" id="launchScrim">
+        <div class="sheet">
+          <div class="sheet-head">
+            <div class="sheet-title">New session · lappy</div>
+            <button class="icon-btn compact" id="closeLaunch">✕</button>
+          </div>
+          <input class="dir-input" id="launchDir" placeholder="working dir (optional, e.g. ~/git/app)">
+          <div class="launch-list">
+            <button class="launch-item" data-h="pi"><span>▸</span><b>Pi</b><span class="launch-tag">~/git/api</span></button>
+            <button class="launch-item" data-h="claude"><span>▸</span><b>Claude</b><span class="launch-tag">~/ml/eval</span></button>
+            <button class="launch-item" data-h="codex"><span>▸</span><b>Codex</b><span class="launch-tag">~/git/collie</span></button>
+            <button class="launch-item" data-h="sh"><span>$</span><b>Shell</b><span class="launch-tag">~</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESTRUCTIVE CLOSE CONFIRMATION SHEET -->
+      <div class="scrim" id="closeScrim">
+        <div class="sheet">
+          <div class="sheet-title" id="sheetTitle">Close "train-eval"?</div>
+          <div class="sheet-sub">Ends the session and removes it from pinned.</div>
+          <label class="toggle-row">
+            <input type="checkbox" id="dontAskChk">
+            <span>Don't ask again</span>
+          </label>
+          <button class="link-btn" id="openSettingsLink">Change later in Settings</button>
+          <div class="sheet-actions">
+            <button class="btn" id="cancelClose">cancel</button>
+            <button class="danger-btn" id="confirmClose">close</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast">
+        <span id="toastText">Closed.</span>
+        <button class="link-btn" id="toastUndo">Undo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TERMINAL -->
+  <div>
+    <div class="panel-title">Terminal · clean header + ↓ bottom</div>
+    <div class="phone">
+      <div class="topbar">
+        <div class="logo">=\__)
+ " "</div>
+        <span class="dot blocked"></span>
+        <span class="chip">lappy</span>
+        <span style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">train-eval</span>
+        <div class="spacer"></div>
+        <button class="icon-btn compact" id="btnPlusTerm" title="New session">+</button>
+      </div>
+      <div class="term-wrap">
+        <div class="term-body">
+<span style="color:var(--working)">&gt; edit</span> src/auth/refresh.rs (+12 -3)
+  + let _guard = self.refresh_lock.lock().await;
+<span style="color:var(--working)">&gt; bash</span> cargo test auth::refresh
+  <span style="color:var(--done)">test auth::refresh::single_flight ... ok</span>
+  <span style="color:var(--done)">test auth::refresh::retry_on_401 ... ok</span>
+
+<span style="color:var(--blocked)">! Waiting for approval:</span>
+  Run: pytest tests/test_metrics.py -q
+  <span style="color:var(--done)">[y] Allow once</span>   [n] Deny
+
+<span style="color:var(--muted)">$ exit → closes, unpins, returns Home</span>
+        </div>
+        <div class="scrubber"></div>
+        <button class="bottom-pill" id="bottomPill">↓ bottom</button>
+      </div>
+      <div class="dock">
+        <div class="qr-row">
+          <span class="chip">✓ y</span>
+          <span class="chip">✕ n</span>
+          <span class="chip">💡 explain</span>
+          <span class="chip">🧪 tests</span>
+          <span class="chip">⎇ diff</span>
+          <span class="chip">+</span>
+        </div>
+        <div class="ek-row">
+          <div class="ek">ESC</div><div class="ek">/</div><div class="ek">-</div><div class="ek">HOME</div><div class="ek">▲</div><div class="ek">END</div>
+        </div>
+        <div class="ek-row">
+          <div class="ek">TAB</div><div class="ek">CTRL</div><div class="ek">ALT</div><div class="ek">◀</div><div class="ek">▼</div><div class="ek">▶</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const initialSessions = [
+  { id: 's1', title: 'train-eval', meta: 'ml · blocked', status: 'blocked', pinned: true },
+  { id: 's2', title: 'collie-grid', meta: 'api · done', status: 'done', pinned: true },
+  { id: 's3', title: 'refactor-auth', meta: 'api · working', status: 'working', pinned: true },
+  { id: 's4', title: 'ssh-shell', meta: '~', status: 'idle', pinned: false },
+];
+let sessions = JSON.parse(JSON.stringify(initialSessions));
+let activeFilter = 'all';
+let confirmClose = true;
+let pendingId = null;
+let lastRemoved = null;
+
+function visibleSessions() {
+  if (activeFilter === 'pinned') return sessions.filter(s => s.pinned);
+  if (activeFilter === 'api') return sessions.filter(s => s.meta.startsWith('api'));
+  if (activeFilter === 'ml') return sessions.filter(s => s.meta.startsWith('ml'));
+  return sessions;
+}
+
+function renderSessions() {
+  const el = document.getElementById('sessionList');
+  el.innerHTML = '';
+  const list = visibleSessions();
+  if (!list.length) {
+    el.innerHTML = '<div style="padding:14px 12px;color:var(--muted);font-size:11px">No matching sessions.</div>';
+    return;
+  }
+  list.forEach((s) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'swipe-wrap';
+    wrap.innerHTML = `
+      <div class="swipe-bg">🗑 close</div>
+      <div class="row" data-id="${s.id}">
+        <span class="dot ${s.status}"></span>
+        <div class="row-info">
+          <div class="row-title">${s.title}</div>
+          <div class="row-meta">${s.meta}</div>
+        </div>
+        <button class="pin-btn ${s.pinned ? '' : 'off'}">${s.pinned ? '📌' : '+ pin'}</button>
+      </div>`;
+    const row = wrap.querySelector('.row');
+    const pin = wrap.querySelector('.pin-btn');
+    pin.addEventListener('click', (e) => {
+      e.stopPropagation();
+      s.pinned = !s.pinned;
+      renderSessions();
+    });
+    let startX = null, dx = 0;
+    function onStart(x, target) {
+      if (target === pin || pin.contains(target)) return;
+      startX = x; dx = 0; row.classList.add('dragging');
+    }
+    function onMove(x) {
+      if (startX === null) return;
+      dx = Math.min(0, x - startX);
+      row.style.transform = `translateX(${dx}px)`;
+    }
+    function onEnd() {
+      if (startX === null) return;
+      row.classList.remove('dragging');
+      startX = null;
+      if (dx < -60) requestClose(s.id);
+      row.style.transform = 'translateX(0px)';
+    }
+    row.addEventListener('touchstart', (e) => onStart(e.touches[0].clientX, e.target), { passive: true });
+    row.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX), { passive: true });
+    row.addEventListener('touchend', onEnd);
+    row.addEventListener('mousedown', (e) => onStart(e.clientX, e.target));
+    window.addEventListener('mousemove', (e) => onMove(e.clientX));
+    window.addEventListener('mouseup', onEnd);
+    el.appendChild(wrap);
+  });
+}
+
+function openLaunch() { document.getElementById('launchScrim').classList.add('show'); }
+function closeLaunch() { document.getElementById('launchScrim').classList.remove('show'); }
+function requestClose(id) {
+  const s = sessions.find(x => x.id === id);
+  if (!s) return;
+  if (confirmClose) {
+    pendingId = id;
+    document.getElementById('sheetTitle').textContent = `Close "${s.title}"?`;
+    document.getElementById('dontAskChk').checked = false;
+    document.getElementById('closeScrim').classList.add('show');
+  } else {
+    doClose(id);
+  }
+}
+function doClose(id) {
+  const idx = sessions.findIndex(x => x.id === id);
+  if (idx < 0) return;
+  lastRemoved = { item: sessions.splice(idx, 1)[0], idx };
+  renderSessions();
+  const t = document.getElementById('toast');
+  document.getElementById('toastText').textContent = `Closed "${lastRemoved.item.title}"`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4500);
+}
+
+document.getElementById('btnPlusHome').onclick = openLaunch;
+document.getElementById('btnPlusTerm').onclick = openLaunch;
+document.getElementById('btnOpenLaunch').onclick = openLaunch;
+document.getElementById('closeLaunch').onclick = closeLaunch;
+document.getElementById('launchScrim').onclick = (e) => { if (e.target.id === 'launchScrim') closeLaunch(); };
+document.getElementById('closeScrim').onclick = (e) => { if (e.target.id === 'closeScrim') e.target.classList.remove('show'); };
+document.querySelectorAll('.launch-item').forEach(btn => {
+  btn.onclick = () => {
+    const h = btn.dataset.h;
+    sessions.unshift({ id: 's' + Date.now(), title: `${h}-session`, meta: `~ · working`, status: 'working', pinned: true });
+    closeLaunch();
+    renderSessions();
+  };
+});
+document.getElementById('btnTargets').onclick = (e) => {
+  document.body.classList.toggle('show-targets');
+  e.target.classList.toggle('on');
+};
+document.getElementById('btnOpenSheet').onclick = () => { if (sessions[0]) requestClose(sessions[0].id); };
+document.getElementById('btnReset').onclick = () => {
+  sessions = JSON.parse(JSON.stringify(initialSessions));
+  confirmClose = true;
+  renderSessions();
+};
+document.querySelectorAll('.chips .chip').forEach((chip) => {
+  chip.onclick = () => {
+    document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeFilter = chip.textContent.trim().toLowerCase();
+    renderSessions();
+  };
+});
+document.getElementById('cancelClose').onclick = () => {
+  pendingId = null;
+  document.getElementById('closeScrim').classList.remove('show');
+};
+document.getElementById('confirmClose').onclick = () => {
+  if (document.getElementById('dontAskChk').checked) confirmClose = false;
+  document.getElementById('closeScrim').classList.remove('show');
+  if (pendingId) { doClose(pendingId); pendingId = null; }
+};
+document.getElementById('toastUndo').onclick = () => {
+  if (!lastRemoved) return;
+  sessions.splice(lastRemoved.idx, 0, lastRemoved.item);
+  lastRemoved = null;
+  document.getElementById('toast').classList.remove('show');
+  renderSessions();
+};
+document.getElementById('bottomPill').onclick = (e) => { e.target.style.display = 'none'; };
+renderSessions();
+</script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v26 — Button Minimum Sizes &amp; Touch Targets</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --done: #22c55e;
+    --blocked: #f59e0b;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 3px; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .progress { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--text); transition: width 0.2s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.48; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: #08090c; border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 11px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--text); background: #101319; box-shadow: 0 0 0 1px rgba(240,242,245,0.28) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--text); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--text); }
+  .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); margin-left: auto; text-transform: uppercase; }
+  .preview {
+    background: #000; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface); border: 1px solid var(--border-hi); color: var(--text);
+    border-radius: 6px; font-size: 12px;
+  }
+  .tbtn.pill { border-radius: 99px; }
+  .tbtn.pri { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  .hit-note { font-size: 9.5px; color: var(--muted); margin-left: auto; }
+  .nav { display: flex; gap: 8px; margin-top: 13px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .skip-link { background: none; border: none; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; }
+  textarea {
+    width: 100%; min-height: 210px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.48;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <h1>Collie v26 — Button Min Sizes &amp; Touch Targets</h1>
+  <div class="sub">Dial in comfortable thumb ergonomics (Apple HIG = 44pt · Material 3 = 48dp)</div>
+  <div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  <div id="mount"></div>
+
+<script>
+const STEPS = [
+  {
+    id: 'topbar_icons',
+    title: 'Top bar icons (collie_home, ⚙, + pc, ←)',
+    why: 'Top corners are the hardest reach on tall phones — bigger boxes prevent misses.',
+    options: [
+      { id: '44_thumb', label: '44×44 min hit box (Apple HIG sweet spot)', rec: true,
+        html: `<span class="tbtn" style="min-width:44px;height:44px"><img src="./assets/glyph-collie_solid.png" width="26" height="20" style="object-fit:contain"></span><span style="flex:1"></span><span class="tbtn" style="min-width:44px;height:44px;font-size:15px">\u{f013}</span><span class="tbtn pri" style="min-width:68px;height:44px;padding:0 14px">+ pc</span>` },
+      { id: '40_balanced', label: '40×40 min hit box (slightly sleeker top bar)',
+        html: `<span class="tbtn" style="min-width:40px;height:40px"><img src="./assets/glyph-collie_solid.png" width="24" height="18" style="object-fit:contain"></span><span style="flex:1"></span><span class="tbtn" style="min-width:40px;height:40px;font-size:14px">\u{f013}</span><span class="tbtn pri" style="min-width:62px;height:40px;padding:0 12px">+ pc</span>` },
+      { id: '36_compact', label: '36×36 (current alpha.16 feel)',
+        html: `<span class="tbtn" style="min-width:38px;height:30px"><img src="./assets/glyph-collie_solid.png" width="24" height="18" style="object-fit:contain"></span><span style="flex:1"></span><span class="tbtn" style="min-width:32px;height:30px;font-size:12px">\u{f013}</span><span class="tbtn pri" style="min-width:54px;height:30px;padding:0 10px">+ pc</span>` }
+    ]
+  },
+  {
+    id: 'home_pin_btn',
+    title: 'Pin icon button on Home session rows',
+    why: 'Prevents accidentally opening the terminal when trying to pin/unpin.',
+    options: [
+      { id: '44_pin', label: '44×44 min tap zone (icon stays sleek 14px inside)', rec: true,
+        html: `<b>train-eval</b><span style="flex:1"></span><span class="tbtn" style="min-width:44px;height:44px;font-size:14px">\u{f08d}</span><span class="hit-note">44×44</span>` },
+      { id: '38_pin', label: '38×38 compact square',
+        html: `<b>train-eval</b><span style="flex:1"></span><span class="tbtn" style="min-width:38px;height:38px;font-size:13px">\u{f08d}</span><span class="hit-note">38×38</span>` }
+    ]
+  },
+  {
+    id: 'filter_pills',
+    title: 'Home filter pills (pinned, all, api, ml)',
+    why: 'Must be easy to tap with one thumb without clipping vertically.',
+    options: [
+      { id: '38_pill', label: '38dp tall pills (bar height 46dp — spacious & unclipped)', rec: true,
+        html: `<span class="tbtn pill" style="height:38px;padding:0 14px">\u{f08d} pinned (3)</span><span class="tbtn pill pri" style="height:38px;padding:0 14px">all (4)</span><span class="tbtn pill" style="height:38px;padding:0 14px">api (2)</span>` },
+      { id: '34_pill', label: '34dp compact pills (bar height 42dp)',
+        html: `<span class="tbtn pill" style="height:34px;padding:0 11px;font-size:11px">\u{f08d} pinned (3)</span><span class="tbtn pill pri" style="height:34px;padding:0 11px;font-size:11px">all (4)</span><span class="tbtn pill" style="height:34px;padding:0 11px;font-size:11px">api (2)</span>` }
+    ]
+  },
+  {
+    id: 'pc_card_btns',
+    title: 'PC card buttons (⚙ edit & connect)',
+    why: 'Big enough to hit cleanly on the move.',
+    options: [
+      { id: '44_pc', label: '44dp tall (44×44 edit gear + min 92×44 connect)', rec: true,
+        html: `<b>lappy</b><span style="flex:1"></span><span class="tbtn" style="min-width:44px;height:44px;font-size:14px">\u{f013}</span><span class="tbtn pri" style="min-width:96px;height:44px">\u{f120} connect</span>` },
+      { id: '38_pc', label: '38dp tall (slightly tighter)',
+        html: `<b>lappy</b><span style="flex:1"></span><span class="tbtn" style="min-width:38px;height:38px;font-size:13px">\u{f013}</span><span class="tbtn pri" style="min-width:86px;height:38px">\u{f120} connect</span>` }
+    ]
+  },
+  {
+    id: 'quick_actions',
+    title: 'Terminal quick-action icon buttons',
+    why: 'One-handed fast replies (`y`, `n`, `explain`, `tests`, `diff`, `+`).',
+    options: [
+      { id: '48_44_big', label: '48×44 min chunky squares (bar 54dp — super forgiving)', rec: true,
+        html: `<span class="tbtn" style="min-width:48px;height:44px;font-size:16px">\u{f00c}</span><span class="tbtn" style="min-width:48px;height:44px;font-size:16px">\u{f00d}</span><span class="tbtn" style="min-width:48px;height:44px;font-size:16px">\u{f0eb}</span><span class="tbtn" style="min-width:48px;height:44px;font-size:16px">\u{f0c3}</span><span class="tbtn" style="min-width:48px;height:44px;font-size:16px">\u{f067}</span>` },
+      { id: '42_40_mid', label: '42×40 (keeps extra terminal row visible)',
+        html: `<span class="tbtn" style="min-width:42px;height:40px;font-size:15px">\u{f00c}</span><span class="tbtn" style="min-width:42px;height:40px;font-size:15px">\u{f00d}</span><span class="tbtn" style="min-width:42px;height:40px;font-size:15px">\u{f0eb}</span><span class="tbtn" style="min-width:42px;height:40px;font-size:15px">\u{f0c3}</span><span class="tbtn" style="min-width:42px;height:40px;font-size:15px">\u{f067}</span>` }
+    ]
+  },
+  {
+    id: 'extra_keys_h',
+    title: 'Terminal extra-keys dock height (ESC, TAB, CTRL, …)',
+    why: 'Taller keys reduce typos while typing fast.',
+    options: [
+      { id: '42_tall', label: '42dp tall keys (spacious & crisp)', rec: true,
+        html: `<span class="tbtn" style="flex:1;height:42px">ESC</span><span class="tbtn" style="flex:1;height:42px">TAB</span><span class="tbtn" style="flex:1;height:42px">CTRL</span><span class="tbtn" style="flex:1;height:42px">ALT</span><span class="tbtn" style="flex:1;height:42px">…</span>` },
+      { id: '36_mid', label: '36dp tall keys (balanced)',
+        html: `<span class="tbtn" style="flex:1;height:36px;font-size:11px">ESC</span><span class="tbtn" style="flex:1;height:36px;font-size:11px">TAB</span><span class="tbtn" style="flex:1;height:36px;font-size:11px">CTRL</span><span class="tbtn" style="flex:1;height:36px;font-size:11px">ALT</span><span class="tbtn" style="flex:1;height:36px;font-size:11px">…</span>` }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v26 Touch Target Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  return lines.join('\n');
+}
+
+function render() {
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie v26 touch-target spec</div>
+        <textarea id="outText" readonly></textarea>
+        <button class="btn primary" id="copyBtn">\u{f0c5} Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => msg.textContent = 'Copied! Paste into chat.').catch(() => {
+          out.select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+        });
+      } else {
+        out.select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>Touch Targets · ${idx + 1} of ${STEPS.length}</span><button class="skip-link" id="jumpEnd">Jump to summary</button></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('jumpEnd').onclick = () => { idx = STEPS.length; render(); };
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Whip Native v4 — Complete v0.1 Prototype (PCs, Keys, Proxies, Tunnels, Bubbles)</title>
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12161d;
+    --surface-2: #181e28;
+    --surface-3: #222b38;
+    --border: rgba(255,255,255,0.08);
+    --border-hi: rgba(255,255,255,0.16);
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --working: #38bdf8;
+    --blocked: #f59e0b;
+    --done: #34d399;
+    --idle: #64748b;
+    --danger: #ef4444;
+    --mono: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  input, textarea, select { user-select: text; -webkit-user-select: text; }
+  html, body {
+    margin: 0; padding: 0; background: #06080b; color: var(--text);
+    font-family: var(--sans); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .controls {
+    width: 100%; max-width: 1080px; padding: 12px 18px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #090b0f;
+  }
+  .brand { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .brand a { color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 400; }
+  .mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mbtn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  .mbtn.active { background: rgba(88,166,255,0.16); border-color: rgba(88,166,255,0.5); color: #93c5fd; }
+  .mbtn.amber { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
+
+  .stage {
+    width: 100%; max-width: 1080px; padding: 18px;
+    display: grid; grid-template-columns: 404px 1fr; gap: 26px; align-items: start;
+  }
+  @media (max-width: 880px) { .stage { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* Full-bleed mobile */
+  @media (max-width: 520px) {
+    html, body { height: 100dvh; overflow: hidden; background: var(--bg); }
+    .controls { padding: 6px 8px; flex-wrap: nowrap; overflow-x: auto; flex-shrink: 0; gap: 5px; }
+    .brand { display: none; }
+    .mode-bar { flex-wrap: nowrap; flex-shrink: 0; }
+    .mbtn { padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+    .stage { flex: 1; width: 100%; padding: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .phone {
+      width: 100% !important; height: 100% !important; flex: 1;
+      border-radius: 0 !important; border: none !important; box-shadow: none !important;
+    }
+    .status-bar, .notes { display: none !important; }
+  }
+
+  .phone {
+    width: 392px; height: 816px; border-radius: 40px;
+    background: var(--bg); border: 6px solid #1d232d;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(255,255,255,0.06);
+    position: relative; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .status-bar {
+    height: 30px; padding: 0 22px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--muted); background: #080a0d; z-index: 20;
+  }
+  .camera-dot { width: 11px; height: 11px; border-radius: 50%; background: #000; border: 1px solid rgba(255,255,255,0.08); }
+  .screen { flex: 1; position: relative; display: flex; flex-direction: column; overflow: hidden; }
+
+  .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .dot.working { background: var(--working); box-shadow: 0 0 7px var(--working); }
+  .dot.blocked { background: var(--blocked); box-shadow: 0 0 8px var(--blocked); animation: pulse 1.3s infinite; }
+  .dot.done { background: var(--done); }
+  .dot.idle { background: var(--idle); }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+
+  .mini-bar {
+    height: 38px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+    background: #0d1117; border-bottom: 1px solid var(--border); font-size: 12px; flex-shrink: 0; gap: 6px;
+  }
+  .mini-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .mini-host { color: var(--muted); font-family: var(--mono); font-size: 11px; }
+  .mini-title { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge {
+    font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 5px;
+    background: rgba(88,166,255,0.12); color: #93c5fd; border: 1px solid rgba(88,166,255,0.22); flex-shrink: 0;
+  }
+  .badge.green { background: rgba(52,211,153,0.12); color: #6ee7b7; border-color: rgba(52,211,153,0.28); }
+  .badge.amber { background: rgba(245,158,11,0.14); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
+  .icon-btn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 7px; padding: 4px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn:hover { color: var(--text); border-color: var(--border-hi); }
+  .primary-btn {
+    background: #2563eb; border: none; color: #fff; font-weight: 600; font-size: 12px;
+    padding: 8px 13px; border-radius: 9px; cursor: pointer;
+  }
+  .primary-btn:hover { background: #1d4ed8; }
+  .ghost-btn {
+    background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--text);
+    font-weight: 500; font-size: 12px; padding: 8px 12px; border-radius: 9px; cursor: pointer;
+  }
+
+  /* Main views */
+  .view-pane { flex: 1; display: none; flex-direction: column; min-height: 0; overflow: hidden; }
+  .view-pane.active { display: flex; }
+
+  .scroll-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+  /* Cards & rows */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; overflow: hidden; }
+  .card-head {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); gap: 6px;
+  }
+  .host-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .proxy-tag { font-family: var(--mono); font-size: 9.5px; color: var(--muted); background: var(--surface-3); padding: 2px 6px; border-radius: 4px; }
+  .key-tag { font-family: var(--mono); font-size: 9.5px; color: #93c5fd; background: rgba(88,166,255,0.1); padding: 2px 6px; border-radius: 4px; }
+  .row {
+    padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px;
+  }
+  .row:last-child { border-bottom: none; }
+  .row-main { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+  .row-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-sub { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .pill-btn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    font-size: 10.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer; flex-shrink: 0;
+  }
+  .pill-btn.on { background: rgba(88,166,255,0.18); border-color: rgba(88,166,255,0.5); color: #93c5fd; font-weight: 600; }
+  .pill-btn.live { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #6ee7b7; font-weight: 600; }
+  .pill-btn.danger { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+
+  /* Forms (Add PC & Key Vault) */
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-row { display: grid; grid-template-columns: 1fr 84px; gap: 8px; }
+  .form-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; display: flex; justify-content: space-between; align-items: center; }
+  .field, .select-field, .textarea-field {
+    width: 100%; background: #090c10; border: 1px solid var(--border-hi); border-radius: 9px;
+    color: var(--text); font-size: 13px; padding: 9px 10px; outline: none; font-family: var(--sans);
+  }
+  .field:focus, .select-field:focus, .textarea-field:focus { border-color: var(--accent); }
+  .field.mono, .textarea-field.mono { font-family: var(--mono); font-size: 11.5px; }
+  .textarea-field { resize: vertical; min-height: 76px; }
+  .seg-ctrl {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+    background: #090c10; border: 1px solid var(--border); border-radius: 10px; padding: 4px;
+  }
+  .seg-btn {
+    background: transparent; border: none; color: var(--muted); padding: 7px 6px;
+    border-radius: 7px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--surface-3); color: var(--text); font-weight: 600; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 11px; background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+  }
+  .switch {
+    width: 38px; height: 22px; border-radius: 999px; background: var(--surface-3);
+    position: relative; cursor: pointer; flex-shrink: 0; transition: 0.15s;
+  }
+  .switch.on { background: #2563eb; }
+  .switch::after {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; transition: 0.15s;
+  }
+  .switch.on::after { left: 19px; }
+
+  .pubkey-box {
+    background: #090c10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 9px; font-family: var(--mono); font-size: 10px; color: #93c5fd;
+    word-break: break-all; line-height: 1.45; margin-top: 6px;
+  }
+
+  /* Terminal */
+  .terminal {
+    flex: 1; background: #090c10; padding: 10px 12px; font-family: var(--mono);
+    font-size: 11.5px; line-height: 1.5; overflow-y: auto;
+    color: #d0d7de; white-space: pre-wrap; word-break: break-word;
+  }
+  .t-dim { color: #6e7681; }
+  .t-blue { color: #58a6ff; }
+  .t-green { color: #3fb950; }
+  .t-amber { color: #f59e0b; }
+  .t-purple { color: #bc8cff; }
+  .t-cyan { color: #39c5cf; }
+  .t-box {
+    display: block; margin: 6px 0; padding: 7px 9px;
+    border-left: 2px solid var(--blocked); background: rgba(245,158,11,0.08);
+    border-radius: 0 6px 6px 0;
+  }
+  .cursor { display: inline-block; width: 7px; height: 13px; background: #58a6ff; vertical-align: middle; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .composer-drawer {
+    background: #10151c; border-top: 1px solid var(--border-hi);
+    padding: 8px 10px; display: none; flex-direction: column; gap: 6px; flex-shrink: 0;
+  }
+  .composer-drawer.open { display: flex; }
+  .composer-row { display: flex; gap: 6px; align-items: flex-end; }
+  .composer-input {
+    flex: 1; background: #090c10; border: 1px solid var(--border-hi); border-radius: 8px;
+    color: var(--text); font-family: var(--sans); font-size: 12.5px; padding: 7px 9px; resize: none; height: 48px; outline: none;
+  }
+  .keys-bar {
+    background: #11151b; border-top: 1px solid var(--border);
+    padding: 6px 8px; display: flex; gap: 5px; align-items: center; overflow-x: auto; flex-shrink: 0;
+  }
+  .key-btn {
+    background: #1a202a; border: 1px solid rgba(255,255,255,0.08); color: var(--text);
+    font-family: var(--mono); font-size: 11px; padding: 6px 8px; border-radius: 7px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .key-btn.sticky { background: rgba(88,166,255,0.25); border-color: var(--accent); color: #93c5fd; }
+  .key-btn.draft-btn { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.3); color: #6ee7b7; }
+
+  /* Sheets & Modals */
+  .sheet {
+    position: absolute; inset: 0; background: #0a0d12; z-index: 30;
+    display: none; flex-direction: column;
+  }
+  .sheet.open { display: flex; }
+  .sheet-head {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); background: #0f141c; flex-shrink: 0; gap: 8px;
+  }
+  .sheet-title { font-size: 14.5px; font-weight: 700; }
+  .sheet-sub { font-size: 11px; color: var(--muted); }
+  .sheet-foot {
+    padding: 10px 12px; border-top: 1px solid var(--border); background: #0f141c;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+
+  .modal-bg {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.72); z-index: 50;
+    display: none; align-items: flex-end; padding: 10px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    width: 100%; background: #131922; border: 1px solid var(--border-hi);
+    border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    max-height: 85%; overflow-y: auto;
+  }
+  .harness-opt {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 11px; border-radius: 10px; background: var(--surface-2);
+    border: 1px solid var(--border); cursor: pointer; font-size: 12.5px;
+  }
+  .harness-opt:hover:not(.missing) { border-color: rgba(88,166,255,0.5); background: var(--surface-3); }
+  .harness-opt.missing { opacity: 0.4; cursor: not-allowed; }
+
+  /* Floating Bubble & Drag-to-Bottom Dismiss */
+  .dismiss-zone {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: 60; pointer-events: none;
+    background: linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0));
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 28px;
+    opacity: 0; transform: translateY(36px); transition: opacity 0.16s, transform 0.18s;
+  }
+  .dismiss-zone.show { opacity: 1; transform: translateY(0); }
+  .dismiss-ring {
+    width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.55);
+    background: rgba(20,24,31,0.85); display: flex; align-items: center; justify-content: center;
+    font-size: 22px; color: rgba(255,255,255,0.85); transition: 0.14s;
+  }
+  .dismiss-zone.armed .dismiss-ring {
+    transform: scale(1.22); background: rgba(239,68,68,0.28); border-color: var(--danger);
+    color: #fca5a5; box-shadow: 0 0 28px rgba(239,68,68,0.45);
+  }
+  .dismiss-label { margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.7); }
+
+  .float-bubble {
+    position: absolute; right: 10px; top: 300px; z-index: 65;
+    width: 54px; height: 54px; border-radius: 50%;
+    background: linear-gradient(145deg, #1f2937, #111827);
+    border: 2px solid rgba(88,166,255,0.7); box-shadow: 0 12px 30px rgba(0,0,0,0.7);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; transition: left 0.22s, top 0.22s, transform 0.12s;
+  }
+  .float-bubble.dragging { transition: none; cursor: grabbing; transform: scale(1.07); }
+  .float-bubble.dismissing { transform: scale(0.88); border-color: var(--danger) !important; }
+  .float-bubble.hidden { display: none; }
+  .float-bubble.has-blocked { border-color: var(--blocked); box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 18px rgba(245,158,11,0.34); }
+  .b-code { font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .b-sub { font-size: 9px; color: var(--muted); margin-top: -1px; }
+  .b-badge {
+    position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px;
+    border-radius: 999px; background: var(--blocked); color: #090b0f; font-size: 10px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; border: 2px solid #090c10;
+  }
+
+  /* Android OS Bubble Sim */
+  .android-sim {
+    position: absolute; inset: 0; z-index: 45; display: none; flex-direction: column;
+    background: radial-gradient(circle at 20% 15%, #192438, #0c111b 60%, #07090e);
+  }
+  .android-sim.open { display: flex; }
+  .os-chrome-bar { padding: 8px 10px; background: #181c24; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
+  .os-chrome-url { flex: 1; background: #0f1218; border-radius: 999px; padding: 5px 11px; font-family: var(--mono); font-size: 11px; color: #94a3b8; }
+  .os-expanded {
+    position: absolute; inset: 0; z-index: 55; display: none; flex-direction: column;
+    background: rgba(5, 8, 12, 0.7); backdrop-filter: blur(6px); padding: 10px 10px 14px;
+  }
+  .os-expanded.open { display: flex; }
+  .os-bubble-row { display: flex; align-items: center; gap: 9px; overflow-x: auto; padding: 2px 0 10px; flex-shrink: 0; }
+  .os-head {
+    width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; position: relative;
+    background: #18202c; border: 2px solid var(--border-hi);
+    display: flex; align-items: center; justify-content: center;
+    cursor: grab; touch-action: none; font-family: var(--mono); font-size: 11px; font-weight: 700;
+  }
+  .os-head.active { border-color: var(--accent); background: #1e2d44; transform: scale(1.07); }
+  .os-head.blocked { border-color: var(--blocked); }
+  .os-head.dragging-head { position: fixed; z-index: 80; pointer-events: none; transform: scale(1.12); box-shadow: 0 16px 36px rgba(0,0,0,0.8); }
+  .os-head .h-dot { position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #090c10; }
+  .os-sheet { flex: 1; background: #0a0d12; border: 1px solid var(--border-hi); border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 64px rgba(0,0,0,0.85); }
+
+  .toast {
+    position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%); z-index: 75;
+    background: #18202c; border: 1px solid var(--border-hi); color: var(--text);
+    padding: 7px 12px; border-radius: 999px; font-size: 11.5px;
+    display: none; align-items: center; gap: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.65); white-space: nowrap;
+  }
+  .toast.show { display: flex; }
+
+  .notes {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+  }
+  .notes h2 { margin: 0; font-size: 16px; }
+  .notes p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b6c2cf; }
+  .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+  .box h3 { margin: 0 0 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .box ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.65; color: #cfd8e3; }
+  .try-box {
+    background: rgba(88,166,255,0.09); border: 1px solid rgba(88,166,255,0.28);
+    border-radius: 11px; padding: 12px; font-size: 12.5px; line-height: 1.55; color: #bfdbfe;
+  }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="brand">
+    <span>Whip Native v4 · Complete v0.1 UX Prototype</span>
+    <a href="./index.html">← All mockups</a>
+  </div>
+  <div class="mode-bar">
+    <button class="mbtn active" id="mHome">Home (PCs)</button>
+    <button class="mbtn" id="mKeys">🔑 SSH Keys</button>
+    <button class="mbtn" id="mAddPc">+ Add PC</button>
+    <button class="mbtn" id="mTerminal">Terminal</button>
+    <button class="mbtn" id="mTunnels">🌐 Tunnels</button>
+    <button class="mbtn amber" id="mAndroidBubble">OS Bubble</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="status-bar">
+      <span>16:46</span>
+      <div class="camera-dot"></div>
+      <span>5G · 89%</span>
+    </div>
+
+    <div class="screen" id="screen">
+      <!-- HOME VIEW: PCs, Herdr Sessions, Quick Key Vault & Add PC -->
+      <div class="view-pane active" id="paneHome">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="mini-title" style="font-size:14px;">Whip Native</span>
+            <span class="badge green" id="homeConnBadge">3 online</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="homeKeysBtn">🔑 Keys (2)</button>
+            <button class="icon-btn" id="homeTunnelsBtn">🌐 2</button>
+            <button class="pill-btn on" id="homeAddPcBtn">+ PC</button>
+          </div>
+        </div>
+        <div class="scroll-body" id="homeBody"></div>
+      </div>
+
+      <!-- TERMINAL VIEW -->
+      <div class="view-pane" id="paneTerminal">
+        <div class="mini-bar">
+          <div class="mini-left">
+            <span class="dot" id="hdrDot"></span>
+            <span class="mini-host" id="hdrHost">workstation</span>
+            <span class="mini-title" id="hdrTitle">refactor-auth</span>
+            <span class="badge" id="hdrHarness">pi</span>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="icon-btn" id="termTunnelsBtn">🌐 2</button>
+            <button class="icon-btn" id="termHomeBtn">PCs</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminalOut"></div>
+        <div class="composer-drawer" id="composerDrawer">
+          <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted);">
+            <span>Prompt Draft · bracketed paste → any harness</span>
+            <button class="icon-btn" id="closeComposer">Hide</button>
+          </div>
+          <div class="composer-row">
+            <textarea class="composer-input" id="composerInput" placeholder="Write multi-line prompt..."></textarea>
+            <button class="primary-btn" id="composerSend" style="height:34px; padding:6px 12px;">Send</button>
+          </div>
+        </div>
+        <div class="keys-bar">
+          <button class="key-btn">Esc</button>
+          <button class="key-btn">Tab</button>
+          <button class="key-btn" id="ctrlKey">Ctrl</button>
+          <button class="key-btn" id="altKey">Alt</button>
+          <button class="key-btn">⇧⏎</button>
+          <button class="key-btn">↑</button>
+          <button class="key-btn">↓</button>
+          <button class="key-btn draft-btn" id="toggleComposer">✎ Draft</button>
+        </div>
+      </div>
+
+      <!-- SHEET: SSH KEY VAULT (Save once, reuse across all PCs!) -->
+      <div class="sheet" id="keysSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">🔑 SSH Key Vault</div>
+            <div class="sheet-sub">Stored in Android Keystore · reuse across any PC</div>
+          </div>
+          <button class="icon-btn" id="closeKeys">Done</button>
+        </div>
+        <div class="scroll-body" id="keysBody"></div>
+        <div class="sheet-foot">
+          <button class="ghost-btn" id="importKeyBtn">Paste / Import Key</button>
+          <button class="primary-btn" id="genKeyBtn">+ Generate Ed25519</button>
+        </div>
+      </div>
+
+      <!-- SHEET: ADD / EDIT PC -->
+      <div class="sheet" id="addPcSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title" id="pcFormTitle">Add PC</div>
+            <div class="sheet-sub">Direct, Jump Host, or SOCKS5/HTTP proxy</div>
+          </div>
+          <button class="icon-btn" id="closeAddPc">Cancel</button>
+        </div>
+        <div class="scroll-body">
+          <div class="form-group">
+            <label class="form-label"><span>Display Name</span><button class="pill-btn" id="pasteSshCfgBtn" type="button">Paste ~/.ssh/config</button></label>
+            <input class="field" id="pcName" placeholder="e.g. home-rig, lab-gpu" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Host / IP / Tailscale</label>
+              <input class="field mono" id="pcHost" placeholder="100.92.x.x or box.lan" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Port</label>
+              <input class="field mono" id="pcPort" value="22" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Username</label>
+            <input class="field mono" id="pcUser" placeholder="johtok" />
+          </div>
+
+          <!-- Auth: Saved Key Picker (Default!) or Password -->
+          <div class="form-group">
+            <label class="form-label">
+              <span>Authentication</span>
+              <button class="pill-btn on" id="inlineNewKeyBtn" type="button">+ New Key</button>
+            </label>
+            <select class="select-field" id="pcAuthSelect"></select>
+            <div id="pcPassWrap" style="display:none; margin-top:6px;">
+              <input class="field" id="pcPassword" type="password" placeholder="SSH Password (stored in Keystore)" />
+            </div>
+          </div>
+
+          <!-- Proxy / Route selector -->
+          <div class="form-group">
+            <label class="form-label">Connection Route / Proxy</label>
+            <div class="seg-ctrl" id="proxySeg">
+              <button class="seg-btn active" data-route="direct" type="button">Direct</button>
+              <button class="seg-btn" data-route="jump" type="button">Jump Host</button>
+              <button class="seg-btn" data-route="proxy" type="button">SOCKS / HTTP</button>
+            </div>
+            <div id="routeJumpWrap" style="display:none; margin-top:6px;">
+              <select class="select-field" id="pcJumpSelect"></select>
+              <div class="row-sub" style="margin-top:4px;">Chains automatically if the jump host also uses a proxy.</div>
+            </div>
+            <div id="routeProxyWrap" style="display:none; margin-top:6px;">
+              <input class="field mono" id="pcProxyUrl" placeholder="socks5://127.0.0.1:1080 or http://proxy:8080" />
+            </div>
+          </div>
+
+          <!-- Herdr Toggle -->
+          <div class="toggle-row">
+            <div>
+              <div style="font-size:12.5px; font-weight:600;">Attach to Herdr automatically</div>
+              <div class="row-sub">Detects Herdr Core (hc) &amp; legacy Herdr · falls back to plain SSH</div>
+            </div>
+            <div class="switch on" id="herdrSwitch"></div>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div style="font-size:12.5px; font-weight:600;">Agent Notifications &amp; Bubbles</div>
+              <div class="row-sub">Bubble alert when any session hits blocked or done</div>
+            </div>
+            <div class="switch on" id="notifySwitch"></div>
+          </div>
+        </div>
+        <div class="sheet-foot">
+          <span class="sheet-sub" id="pcFormHint">Host key verified on first connect (TOFU)</span>
+          <button class="primary-btn" id="savePcBtn">Save &amp; Connect →</button>
+        </div>
+      </div>
+
+      <!-- SHEET: TUNNELS -->
+      <div class="sheet" id="tunnelsSheet">
+        <div class="sheet-head">
+          <div>
+            <div class="sheet-title">🌐 SSH Tunnels &amp; Previews</div>
+            <div class="sheet-sub">Auto-detected listening ports · works via proxies</div>
+          </div>
+          <button class="icon-btn" id="closeTunnels">Done</button>
+        </div>
+        <div class="scroll-body" id="tunnelsBody"></div>
+        <div class="sheet-foot">
+          <span class="sheet-sub">127.0.0.1 forwarded over SSH</span>
+          <button class="primary-btn" id="addCustomPort">+ Forward Port</button>
+        </div>
+      </div>
+
+      <!-- MODAL: Generate / Import SSH Key -->
+      <div class="modal-bg" id="keyModal">
+        <div class="modal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-size:14px; font-weight:700;" id="keyModalTitle">Import SSH Private Key</div>
+            <button class="icon-btn" id="closeKeyModal">Cancel</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Key Name (reusable across PCs)</label>
+            <input class="field" id="newKeyName" placeholder="e.g. main-ed25519, work-bastion" />
+          </div>
+          <div class="form-group" id="importPemWrap">
+            <label class="form-label">OpenSSH Private Key</label>
+            <textarea class="textarea-field mono" id="newKeyPem" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Passphrase (optional)</label>
+            <input class="field" id="newKeyPass" type="password" placeholder="Leave blank if none" />
+          </div>
+          <div class="toggle-row">
+            <div style="font-size:12px; font-weight:500;">Set as default key for new PCs</div>
+            <div class="switch on" id="newKeyDefaultSwitch"></div>
+          </div>
+          <button class="primary-btn" id="confirmSaveKey">Save to Android Keystore</button>
+        </div>
+      </div>
+
+      <!-- MODAL: TOFU SSH Host Key Verification on first connect -->
+      <div class="modal-bg" id="tofuModal">
+        <div class="modal-card">
+          <div style="font-size:14px; font-weight:700; color:#fcd34d;">Verify New SSH Host Key</div>
+          <div style="font-size:12px; color:var(--muted); line-height:1.5;" id="tofuDesc">
+            First time connecting to <b>new-pc</b>. Confirm this server fingerprint matches your machine:
+          </div>
+          <div class="pubkey-box" id="tofuFp">SHA256:k9X4m2Q8vR7nL1pW5cT0yH3bZ6jF8aD4eU2gS9iN1oM (ssh-ed25519)</div>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="ghost-btn" id="tofuReject">Reject</button>
+            <button class="primary-btn" id="tofuTrust">Trust &amp; Pin Host</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: + Session Auto-Detected Harness Picker -->
+      <div class="modal-bg" id="harnessModal">
+        <div class="modal-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:14px; font-weight:700;" id="harnessModalTitle">New Session</div>
+              <div style="font-size:11px; color:var(--muted);">Auto-detected installed harnesses</div>
+            </div>
+            <button class="icon-btn" id="closeHarnessModal">Cancel</button>
+          </div>
+          <div id="harnessList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- ANDROID SYSTEM BUBBLE SIM -->
+      <div class="android-sim" id="androidSim">
+        <div class="os-chrome-bar">
+          <span style="color:#94a3b8; font-weight:700;">Chrome</span>
+          <div class="os-chrome-url">127.0.0.1:3000/dashboard</div>
+          <button class="icon-btn" id="exitOsBtn">Back to App</button>
+        </div>
+        <div class="scroll-body">
+          <div class="card" style="padding:14px;">
+            <strong style="font-size:13.5px;">Native Android Bubbles over Chrome</strong>
+            <p style="font-size:12px; color:var(--muted); line-height:1.55; margin:8px 0 0;">
+              Tap the floating bubble to expand your pinned sessions. Drag any bubble head or the collapsed bubble down to <code>⊗</code> to dismiss — zero <code>✕</code> buttons.
+            </p>
+          </div>
+        </div>
+        <div class="os-expanded" id="osExpanded">
+          <div class="os-bubble-row" id="osBubbleRow"></div>
+          <div class="os-sheet">
+            <div class="mini-bar">
+              <div class="mini-left">
+                <span class="dot" id="osDot"></span>
+                <span class="mini-host" id="osHost">gpu-box</span>
+                <span class="mini-title" id="osTitle">train-eval</span>
+                <span class="badge" id="osHarness">claude</span>
+              </div>
+              <button class="icon-btn" id="osOpenFull">Full App ↗</button>
+            </div>
+            <div class="terminal" id="osTerm" style="font-size:11.5px;"></div>
+            <div class="keys-bar">
+              <button class="key-btn" style="color:#6ee7b7;" id="osSendY">y</button>
+              <button class="key-btn" id="osSendN">n</button>
+              <button class="key-btn">Esc</button>
+              <button class="key-btn">Ctrl+C</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Bubble (in OS mode & Terminal mode) -->
+      <div class="float-bubble has-blocked hidden" id="floatBubble">
+        <span class="b-code" id="bubbleCode">cld</span>
+        <span class="b-sub" id="bubbleCount">4</span>
+        <span class="b-badge" id="bubbleAlert">1</span>
+      </div>
+
+      <!-- Bottom Drag-to-Dismiss Target -->
+      <div class="dismiss-zone" id="dismissZone">
+        <div class="dismiss-ring">✕</div>
+        <div class="dismiss-label" id="dismissLabel">Drag here to dismiss</div>
+      </div>
+
+      <!-- Toast -->
+      <div class="toast" id="toast">
+        <span id="toastText">Saved</span>
+        <button class="pill-btn on" id="toastAction" style="display:none;">Restore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Notes -->
+  <div class="notes">
+    <h2>v4 · Complete v0.1 UX (PCs + Reusable SSH Key Vault + Proxies + Tunnels + Bubbles)</h2>
+    <p>Everything we need for v0.1 in one tight, Pi-velocity flow — zero fluff.</p>
+    <div class="try-box">
+      <strong>Try adding a PC &amp; reusing keys:</strong><br/>
+      1. Tap <strong>🔑 Keys</strong> → generate a new Ed25519 key (copies public key in 1 tap) or import an existing key.<br/>
+      2. Tap <strong>+ PC</strong> → pick any saved key from the dropdown (defaults to your main key!), choose <strong>Direct / Jump Host / SOCKS5</strong>, hit <strong>Save &amp; Connect</strong> → verify the TOFU host fingerprint → your new PC appears live on Home!<br/>
+      3. Tap <strong>Paste ~/.ssh/config</strong> inside Add PC to see 1-tap auto-fill.<br/>
+      4. Tap <strong>+ Session</strong> on any PC to launch an auto-detected harness, or switch to <strong>OS Bubble</strong> to test native Android Bubbles!
+    </div>
+    <div class="box">
+      <h3>Key Vault Design (Why It's Clean)</h3>
+      <ul>
+        <li>Save a key once (e.g. <code>personal-ed25519</code>) → mark as <strong>Default</strong> → every new PC pre-selects it automatically.</li>
+        <li>Stored hardware-backed in <strong>Android Keystore</strong> (never plaintext on disk, never logged).</li>
+        <li>Shows how many PCs reference each key and lets you copy the public key (<code>ssh-ed25519 ...</code>) anytime to paste into <code>~/.ssh/authorized_keys</code>.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+let sshKeys = [
+  {
+    id: 'k1', name: 'personal-ed25519', type: 'ed25519', isDefault: true,
+    fingerprint: 'SHA256:4rT9xK2mP7vQ1nW8bL3cZ5jF0aD6eU9gH2iN4oM7yS1',
+    pubkey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMk8vP2xR9nQ4tL7wC1bZ6jF3aD8eU5gH0iN2oM4 personal@phone'
+  },
+  {
+    id: 'k2', name: 'work-bastion-key', type: 'ed25519', isDefault: false,
+    fingerprint: 'SHA256:9zW1cL4mN8vB2qR5tY7pK3jH6gF0dS2aX4eU8iO1wE9',
+    pubkey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPq9xL3mN7vB1rT4wY6pK2jH5gF9dS1aX3eU7iO0 work@phone'
+  }
+];
+
+let hosts = [
+  {
+    id: 'workstation', name: 'workstation', host: '100.92.23.94', port: 22, user: 'johtok',
+    keyId: 'k1', routeType: 'direct', jumpHostId: null, proxyUrl: '', herdr: true, notify: true,
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'codex', name: 'Codex CLI', cmd: 'codex', installed: true, ver: 'v0.14' },
+      { id: 'agy', name: 'Antigravity CLI', cmd: 'agy', installed: true, ver: 'v0.8' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: false, ver: '' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'zsh' },
+    ]
+  },
+  {
+    id: 'gpu-box', name: 'gpu-box', host: '10.0.4.21', port: 22, user: 'johtok',
+    keyId: 'k1', routeType: 'jump', jumpHostId: 'workstation', proxyUrl: '', herdr: true, notify: true,
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'opencode', name: 'OpenCode', cmd: 'opencode', installed: true, ver: 'v0.3' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  },
+  {
+    id: 'nas-prod', name: 'nas-prod', host: 'nas.internal', port: 2222, user: 'admin',
+    keyId: 'k2', routeType: 'proxy', jumpHostId: null, proxyUrl: 'socks5://127.0.0.1:1080', herdr: false, notify: false,
+    harnesses: [
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  }
+];
+
+let tunnels = [
+  { id: 't1', host: 'workstation', remotePort: 3000, localPort: 3000, proc: 'vite (web-app)', active: true },
+  { id: 't2', host: 'workstation', remotePort: 8765, localPort: 8765, proc: 'python3 (mockups)', active: true },
+  { id: 't3', host: 'gpu-box', remotePort: 6006, localPort: 6006, proc: 'tensorboard', active: false },
+];
+
+let sessions = [
+  {
+    id: 's2', host: 'gpu-box', title: 'train-eval', harness: 'claude', dir: '~/ml/eval', status: 'blocked', pinned: true,
+    output: `<span class="t-purple">claude</span> <span class="t-dim">~/ml/eval · via workstation</span>\n\n<span class="t-cyan">● Edit</span> bench/metrics.py (+18 -4)\n<div class="t-box"><span class="t-amber">⚠ Waiting for approval:</span>\n  Run: <b>pytest tests/test_metrics.py -q</b>\n  <span class="t-green">[y] Allow once</span>   [a] Always   [n] Deny</div>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's1', host: 'workstation', title: 'refactor-auth', harness: 'pi', dir: '~/git/api', status: 'working', pinned: true,
+    output: `<span class="t-cyan">π pi</span> <span class="t-dim">~/git/api (feat/oauth)</span>\n\n<span class="t-blue">▸ edit</span> src/auth/refresh.rs (+12 -3)\n<span class="t-blue">▸ bash</span> cargo test auth::refresh\n  <span class="t-green">test auth::refresh::single_flight ... ok</span>\n<span class="t-cyan">⠋</span> Verifying edge cases...<span class="cursor"></span>`
+  },
+  {
+    id: 's3', host: 'workstation', title: 'makepad-grid', harness: 'codex', dir: '~/git/whip-makepad', status: 'done', pinned: true,
+    output: `<span class="t-green">codex</span> <span class="t-dim">~/git/whip-makepad</span>\n\n<span class="t-green">✓ Completed in 41s</span>\n<span class="t-dim">codex&gt; </span><span class="cursor"></span>`
+  },
+  {
+    id: 's4', host: 'nas-prod', title: 'docker-logs', harness: 'shell', dir: '/srv/stack', status: 'idle', pinned: true,
+    output: `<span class="t-dim">admin@nas-prod:/srv/stack$</span> docker compose ps\ncaddy   Up 14 days\n<span class="t-dim">admin@nas-prod:/srv/stack$</span> <span class="cursor"></span>`
+  },
+  { id: 's5', host: 'workstation', title: 'docs-site', harness: 'agy', dir: '~/git/docs', status: 'idle', pinned: false, output: `<span class="t-blue">agy</span> Ready.<span class="cursor"></span>` }
+];
+
+let mode = 'home'; // 'home' | 'terminal' | 'os'
+let activeId = 's2';
+let osExpanded = false;
+let bubbleDismissed = false;
+let editingHostId = null;
+let selectedRoute = 'direct';
+let keyModalMode = 'import';
+let pendingNewHost = null;
+
+const pinnedSessions = () => sessions.filter(s => s.pinned);
+const getSession = (id) => sessions.find(s => s.id === id) || pinnedSessions()[0] || sessions[0];
+const getKey = (id) => sshKeys.find(k => k.id === id);
+
+function routeLabel(h) {
+  if (h.routeType === 'jump') {
+    const j = hosts.find(x => x.id === h.jumpHostId);
+    return `jump: ${j ? j.name : '?'}`;
+  }
+  if (h.routeType === 'proxy') return h.proxyUrl.replace(/^(\w+):\/\//, '$1 ');
+  return 'direct';
+}
+
+let toastTimer = null;
+function showToast(text, actionLabel, onAction) {
+  const t = document.getElementById('toast');
+  const btn = document.getElementById('toastAction');
+  document.getElementById('toastText').textContent = text;
+  if (actionLabel) {
+    btn.style.display = 'inline-block';
+    btn.textContent = actionLabel;
+    btn.onclick = () => { t.classList.remove('show'); onAction(); };
+  } else {
+    btn.style.display = 'none';
+  }
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  if (!actionLabel) toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function setTopBtn(id) {
+  ['mHome','mKeys','mAddPc','mTerminal','mTunnels','mAndroidBubble'].forEach(k => document.getElementById(k).classList.remove('active'));
+  if (id) document.getElementById(id).classList.add('active');
+}
+
+function renderAll() {
+  const pinned = pinnedSessions();
+  const cur = getSession(activeId);
+  if (cur) activeId = cur.id;
+
+  document.getElementById('paneHome').classList.toggle('active', mode === 'home');
+  document.getElementById('paneTerminal').classList.toggle('active', mode === 'terminal');
+  document.getElementById('androidSim').classList.toggle('open', mode === 'os');
+
+  document.getElementById('homeConnBadge').textContent = `${hosts.length} online`;
+  document.getElementById('homeKeysBtn').textContent = `🔑 Keys (${sshKeys.length})`;
+  const liveT = tunnels.filter(t => t.active).length;
+  document.getElementById('homeTunnelsBtn').textContent = `🌐 ${liveT}`;
+  document.getElementById('termTunnelsBtn').textContent = `🌐 ${liveT}`;
+
+  renderHome();
+
+  if (cur) {
+    document.getElementById('hdrDot').className = 'dot ' + cur.status;
+    document.getElementById('hdrHost').textContent = cur.host;
+    document.getElementById('hdrTitle').textContent = cur.title;
+    document.getElementById('hdrHarness').textContent = cur.harness;
+    document.getElementById('terminalOut').innerHTML = cur.output;
+  }
+
+  // Floating bubble (visible in OS mode or Terminal mode)
+  const bubble = document.getElementById('floatBubble');
+  const showBubble = !bubbleDismissed && pinned.length > 0 && ((mode === 'os' && !osExpanded) || mode === 'terminal');
+  bubble.classList.toggle('hidden', !showBubble);
+
+  const blockedCount = pinned.filter(s => s.status === 'blocked').length;
+  const topS = pinned.find(s => s.status === 'blocked') || cur || sessions[0];
+  document.getElementById('bubbleCode').textContent = topS.harness.slice(0,3);
+  document.getElementById('bubbleCount').textContent = `${pinned.length}`;
+  const al = document.getElementById('bubbleAlert');
+  al.style.display = blockedCount > 0 ? 'flex' : 'none';
+  al.textContent = blockedCount;
+  bubble.classList.toggle('has-blocked', blockedCount > 0);
+
+  document.getElementById('osExpanded').classList.toggle('open', mode === 'os' && osExpanded && pinned.length > 0);
+  renderOsStack();
+}
+
+function renderHome() {
+  const body = document.getElementById('homeBody');
+  body.innerHTML = '';
+
+  hosts.forEach(h => {
+    const hs = sessions.filter(s => s.host === h.id);
+    const key = getKey(h.keyId);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-head">
+        <div style="min-width:0;">
+          <div class="host-name">
+            <span class="dot done"></span>
+            <span>${h.name}</span>
+            <span class="proxy-tag">${routeLabel(h)}</span>
+          </div>
+          <div class="row-sub" style="margin-top:3px;">
+            ${h.user}@${h.host}:${h.port} · <span class="key-tag">${key ? '🔑 ' + key.name : 'password'}</span>${h.herdr ? ' · herdr' : ''}
+          </div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          <button class="icon-btn edit-pc-btn" title="Edit PC">⚙</button>
+          <button class="pill-btn on add-sess-btn">+ Session</button>
+        </div>
+      </div>
+    `;
+    if (!hs.length) {
+      const empty = document.createElement('div');
+      empty.className = 'row';
+      empty.innerHTML = `<span class="row-sub">No active sessions · tap + Session to launch a harness or shell</span>`;
+      card.appendChild(empty);
+    }
+    hs.forEach(s => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main">
+          <span class="dot ${s.status}"></span>
+          <div style="min-width:0;">
+            <div class="row-title">${s.title} <span class="badge">${s.harness}</span></div>
+            <div class="row-sub">${s.dir} · ${s.status}</div>
+          </div>
+        </div>
+        <button class="pill-btn ${s.pinned ? 'on' : ''}">${s.pinned ? '● Bubble' : '+ Bubble'}</button>
+      `;
+      row.querySelector('.row-main').onclick = () => {
+        s.pinned = true; activeId = s.id; mode = 'terminal'; setTopBtn('mTerminal'); renderAll();
+      };
+      row.querySelector('.pill-btn').onclick = () => {
+        s.pinned = !s.pinned; renderAll();
+      };
+      card.appendChild(row);
+    });
+    card.querySelector('.edit-pc-btn').onclick = () => openAddPc(h.id);
+    card.querySelector('.add-sess-btn').onclick = () => openHarnessModal(h.id);
+    body.appendChild(card);
+  });
+}
+
+// SSH KEY VAULT
+function renderKeys() {
+  const body = document.getElementById('keysBody');
+  body.innerHTML = '';
+  sshKeys.forEach(k => {
+    const usedBy = hosts.filter(h => h.keyId === k.id);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.padding = '11px';
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <strong style="font-size:13px;">🔑 ${k.name}</strong>
+          <span class="badge">${k.type}</span>
+          ${k.isDefault ? '<span class="badge green">default</span>' : ''}
+        </div>
+        <div style="display:flex; gap:5px;">
+          ${!k.isDefault ? `<button class="pill-btn def-btn">Set Default</button>` : ''}
+          <button class="pill-btn on copy-btn">Copy Pub</button>
+        </div>
+      </div>
+      <div class="row-sub" style="margin-top:5px;">
+        Used by ${usedBy.length ? usedBy.map(h => h.name).join(', ') : '0 PCs yet'} · ${k.fingerprint.slice(0, 26)}…
+      </div>
+      <div class="pubkey-box">${k.pubkey}</div>
+    `;
+    card.querySelector('.copy-btn').onclick = () => {
+      try { navigator.clipboard.writeText(k.pubkey); } catch {}
+      showToast(`Copied ${k.name}.pub to clipboard`);
+    };
+    const db = card.querySelector('.def-btn');
+    if (db) db.onclick = () => {
+      sshKeys.forEach(x => x.isDefault = (x.id === k.id));
+      renderKeys();
+      showToast(`${k.name} set as default key`);
+    };
+    body.appendChild(card);
+  });
+}
+function openKeys() { renderKeys(); document.getElementById('keysSheet').classList.add('open'); setTopBtn('mKeys'); }
+function closeKeys() { document.getElementById('keysSheet').classList.remove('open'); setTopBtn(mode === 'home' ? 'mHome' : mode === 'terminal' ? 'mTerminal' : 'mAndroidBubble'); }
+
+function openKeyModal(m) {
+  keyModalMode = m;
+  document.getElementById('keyModalTitle').textContent = m === 'generate' ? 'Generate New Ed25519 Key' : 'Import Existing SSH Key';
+  document.getElementById('importPemWrap').style.display = m === 'generate' ? 'none' : 'flex';
+  document.getElementById('newKeyName').value = m === 'generate' ? `phone-ed25519-${sshKeys.length + 1}` : '';
+  document.getElementById('newKeyPem').value = '';
+  document.getElementById('newKeyPass').value = '';
+  document.getElementById('keyModal').classList.add('open');
+}
+document.getElementById('genKeyBtn').onclick = () => openKeyModal('generate');
+document.getElementById('importKeyBtn').onclick = () => openKeyModal('import');
+document.getElementById('closeKeyModal').onclick = () => document.getElementById('keyModal').classList.remove('open');
+document.getElementById('newKeyDefaultSwitch').onclick = (e) => e.target.classList.toggle('on');
+document.getElementById('confirmSaveKey').onclick = () => {
+  const name = document.getElementById('newKeyName').value.trim() || `key-${sshKeys.length + 1}`;
+  const setDef = document.getElementById('newKeyDefaultSwitch').classList.contains('on');
+  if (setDef) sshKeys.forEach(k => k.isDefault = false);
+  const rand = Math.random().toString(36).slice(2, 12);
+  const nk = {
+    id: 'k' + Date.now(), name, type: 'ed25519', isDefault: setDef,
+    fingerprint: `SHA256:${rand}K9mP2vQ7nW4bL1cZ6jF8aD3eU5gH`,
+    pubkey: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI${rand.toUpperCase()}xR9nQ4tL7wC1bZ6jF3aD8eU5 ${name}@whip`
+  };
+  sshKeys.unshift(nk);
+  document.getElementById('keyModal').classList.remove('open');
+  renderKeys();
+  populatePcFormSelects(nk.id);
+  renderAll();
+  showToast(`Saved "${name}" to Keystore`);
+};
+
+// ADD / EDIT PC SHEET
+function populatePcFormSelects(preferredKeyId, excludeHostId) {
+  const authSel = document.getElementById('pcAuthSelect');
+  authSel.innerHTML = '';
+  const defKey = sshKeys.find(k => k.isDefault) || sshKeys[0];
+  const chosenKeyId = preferredKeyId !== undefined ? preferredKeyId : (defKey ? defKey.id : 'password');
+  sshKeys.forEach(k => {
+    const opt = document.createElement('option');
+    opt.value = k.id;
+    opt.textContent = `🔑 ${k.name}${k.isDefault ? ' (default)' : ''}`;
+    if (k.id === chosenKeyId) opt.selected = true;
+    authSel.appendChild(opt);
+  });
+  const passOpt = document.createElement('option');
+  passOpt.value = 'password';
+  passOpt.textContent = '🔒 Password authentication';
+  if (chosenKeyId === 'password') passOpt.selected = true;
+  authSel.appendChild(passOpt);
+  document.getElementById('pcPassWrap').style.display = authSel.value === 'password' ? 'block' : 'none';
+
+  const jumpSel = document.getElementById('pcJumpSelect');
+  jumpSel.innerHTML = '';
+  hosts.filter(h => h.id !== excludeHostId).forEach(h => {
+    const opt = document.createElement('option');
+    opt.value = h.id;
+    opt.textContent = `${h.name} (${h.user}@${h.host})`;
+    jumpSel.appendChild(opt);
+  });
+}
+
+function setRouteUI(route) {
+  selectedRoute = route;
+  document.querySelectorAll('#proxySeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.route === route));
+  document.getElementById('routeJumpWrap').style.display = route === 'jump' ? 'block' : 'none';
+  document.getElementById('routeProxyWrap').style.display = route === 'proxy' ? 'block' : 'none';
+}
+
+function openAddPc(hostId = null) {
+  editingHostId = hostId;
+  const h = hostId ? hosts.find(x => x.id === hostId) : null;
+  document.getElementById('pcFormTitle').textContent = h ? `Edit ${h.name}` : 'Add PC';
+  document.getElementById('savePcBtn').textContent = h ? 'Save Changes' : 'Save & Connect →';
+  document.getElementById('pcName').value = h ? h.name : '';
+  document.getElementById('pcHost').value = h ? h.host : '';
+  document.getElementById('pcPort').value = h ? String(h.port) : '22';
+  document.getElementById('pcUser').value = h ? h.user : 'johtok';
+  document.getElementById('pcProxyUrl').value = h ? h.proxyUrl : '';
+  populatePcFormSelects(h ? (h.keyId || 'password') : undefined, hostId);
+  if (h && h.jumpHostId) document.getElementById('pcJumpSelect').value = h.jumpHostId;
+  setRouteUI(h ? h.routeType : 'direct');
+  document.getElementById('herdrSwitch').classList.toggle('on', h ? h.herdr : true);
+  document.getElementById('notifySwitch').classList.toggle('on', h ? h.notify : true);
+  document.getElementById('addPcSheet').classList.add('open');
+  setTopBtn('mAddPc');
+}
+function closeAddPc() {
+  document.getElementById('addPcSheet').classList.remove('open');
+  setTopBtn(mode === 'home' ? 'mHome' : mode === 'terminal' ? 'mTerminal' : 'mAndroidBubble');
+}
+
+document.getElementById('pcAuthSelect').onchange = (e) => {
+  document.getElementById('pcPassWrap').style.display = e.target.value === 'password' ? 'block' : 'none';
+};
+document.querySelectorAll('#proxySeg .seg-btn').forEach(b => b.onclick = () => setRouteUI(b.dataset.route));
+document.getElementById('herdrSwitch').onclick = (e) => e.target.classList.toggle('on');
+document.getElementById('notifySwitch').onclick = (e) => e.target.classList.toggle('on');
+document.getElementById('inlineNewKeyBtn').onclick = () => openKeyModal('generate');
+
+document.getElementById('pasteSshCfgBtn').onclick = () => {
+  document.getElementById('pcName').value = 'dev-box';
+  document.getElementById('pcHost').value = '10.42.0.18';
+  document.getElementById('pcPort').value = '22';
+  document.getElementById('pcUser').value = 'johtok';
+  setRouteUI('jump');
+  showToast('Parsed ~/.ssh/config entry (with ProxyJump)');
+};
+
+document.getElementById('savePcBtn').onclick = () => {
+  const hostVal = document.getElementById('pcHost').value.trim();
+  const userVal = document.getElementById('pcUser').value.trim() || 'johtok';
+  if (!hostVal) { showToast('Enter a host or IP first'); return; }
+  const nameVal = document.getElementById('pcName').value.trim() || hostVal.split('.')[0];
+  const portVal = parseInt(document.getElementById('pcPort').value, 10) || 22;
+  const authVal = document.getElementById('pcAuthSelect').value;
+  const record = {
+    id: editingHostId || ('h-' + Date.now()),
+    name: nameVal, host: hostVal, port: portVal, user: userVal,
+    keyId: authVal === 'password' ? null : authVal,
+    routeType: selectedRoute,
+    jumpHostId: selectedRoute === 'jump' ? document.getElementById('pcJumpSelect').value : null,
+    proxyUrl: selectedRoute === 'proxy' ? (document.getElementById('pcProxyUrl').value.trim() || 'socks5://127.0.0.1:1080') : '',
+    herdr: document.getElementById('herdrSwitch').classList.contains('on'),
+    notify: document.getElementById('notifySwitch').classList.contains('on'),
+    harnesses: [
+      { id: 'pi', name: 'Pi', cmd: 'pi', installed: true, ver: 'v0.19' },
+      { id: 'claude', name: 'Claude Code', cmd: 'claude', installed: true, ver: 'v1.0.48' },
+      { id: 'codex', name: 'Codex CLI', cmd: 'codex', installed: false, ver: '' },
+      { id: 'shell', name: 'Plain Shell', cmd: '$SHELL', installed: true, ver: 'bash' },
+    ]
+  };
+  if (editingHostId) {
+    const idx = hosts.findIndex(x => x.id === editingHostId);
+    if (idx >= 0) hosts[idx] = { ...hosts[idx], ...record };
+    closeAddPc();
+    renderAll();
+    showToast(`Updated ${record.name}`);
+  } else {
+    pendingNewHost = record;
+    document.getElementById('tofuDesc').innerHTML = `First time connecting to <b>${record.name}</b> (${record.host}:${record.port}). Verify server fingerprint:`;
+    document.getElementById('tofuModal').classList.add('open');
+  }
+};
+
+document.getElementById('tofuReject').onclick = () => { pendingNewHost = null; document.getElementById('tofuModal').classList.remove('open'); };
+document.getElementById('tofuTrust').onclick = () => {
+  if (pendingNewHost) {
+    hosts.unshift(pendingNewHost);
+    showToast(`Connected & pinned ${pendingNewHost.name}`);
+    pendingNewHost = null;
+  }
+  document.getElementById('tofuModal').classList.remove('open');
+  closeAddPc();
+  mode = 'home';
+  setTopBtn('mHome');
+  renderAll();
+};
+
+// HARNESS PICKER MODAL
+function openHarnessModal(hostId) {
+  const h = hosts.find(x => x.id === hostId);
+  document.getElementById('harnessModalTitle').textContent = `New Session on ${h.name}`;
+  const list = document.getElementById('harnessList');
+  list.innerHTML = '';
+  (h.harnesses || []).forEach(hr => {
+    const opt = document.createElement('div');
+    opt.className = 'harness-opt' + (hr.installed ? '' : ' missing');
+    opt.innerHTML = `
+      <div><div style="font-weight:600;">${hr.name}</div><div class="row-sub">${hr.cmd}</div></div>
+      <span style="font-family:var(--mono); font-size:10.5px; color:${hr.installed ? 'var(--done)' : 'var(--muted)'};">${hr.installed ? '✓ ' + hr.ver : 'not found'}</span>
+    `;
+    if (hr.installed) {
+      opt.onclick = () => {
+        const id = 's' + Date.now();
+        sessions.unshift({
+          id, host: h.id, title: `${hr.id}-${sessions.length + 1}`, harness: hr.id, dir: '~',
+          status: 'idle', pinned: true,
+          output: `<span class="t-cyan">${hr.cmd}</span> <span class="t-dim">on ${h.name}</span>\nReady.<span class="cursor"></span>`
+        });
+        activeId = id; mode = 'terminal';
+        document.getElementById('harnessModal').classList.remove('open');
+        setTopBtn('mTerminal'); renderAll();
+      };
+    }
+    list.appendChild(opt);
+  });
+  document.getElementById('harnessModal').classList.add('open');
+}
+document.getElementById('closeHarnessModal').onclick = () => document.getElementById('harnessModal').classList.remove('open');
+
+// TUNNELS SHEET
+function renderTunnels() {
+  const body = document.getElementById('tunnelsBody');
+  body.innerHTML = '';
+  hosts.forEach(h => {
+    const ht = tunnels.filter(t => t.host === h.id);
+    if (!ht.length) return;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-head"><div class="host-name"><span class="dot done"></span><span>${h.name}</span><span class="proxy-tag">${routeLabel(h)}</span></div></div>`;
+    ht.forEach(t => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="row-main"><span class="dot ${t.active ? 'done' : 'idle'}"></span><div><div class="row-title">:${t.remotePort} · ${t.proc}</div><div class="row-sub">${t.active ? `http://127.0.0.1:${t.localPort}` : 'Tap Forward'}</div></div></div>
+        <div style="display:flex; gap:5px;">
+          ${t.active ? `<button class="pill-btn on open-os-btn">Open ↗</button>` : ''}
+          <button class="pill-btn ${t.active ? 'live' : ''} tog-btn">${t.active ? 'On' : 'Forward'}</button>
+        </div>
+      `;
+      row.querySelector('.tog-btn').onclick = () => { t.active = !t.active; renderTunnels(); renderAll(); };
+      const ob = row.querySelector('.open-os-btn');
+      if (ob) ob.onclick = () => { closeTunnels(); mode = 'os'; osExpanded = false; bubbleDismissed = false; setTopBtn('mAndroidBubble'); renderAll(); };
+      card.appendChild(row);
+    });
+    body.appendChild(card);
+  });
+}
+function openTunnels() { renderTunnels(); document.getElementById('tunnelsSheet').classList.add('open'); setTopBtn('mTunnels'); }
+function closeTunnels() { document.getElementById('tunnelsSheet').classList.remove('open'); setTopBtn(mode === 'home' ? 'mHome' : mode === 'terminal' ? 'mTerminal' : 'mAndroidBubble'); }
+document.getElementById('addCustomPort').onclick = () => {
+  const p = 4000 + tunnels.length;
+  tunnels.unshift({ id: 't' + Date.now(), host: hosts[0].id, remotePort: p, localPort: p, proc: 'custom', active: true });
+  renderTunnels(); renderAll();
+};
+
+// ANDROID OS BUBBLE STACK + DRAG-TO-BOTTOM DISMISS
+const dismissZone = document.getElementById('dismissZone');
+function showDismissZone(msg) { document.getElementById('dismissLabel').textContent = msg; dismissZone.classList.add('show'); }
+function hideDismissZone() { dismissZone.classList.remove('show', 'armed'); }
+function isOverDismiss(cx, cy) {
+  const sr = document.getElementById('screen').getBoundingClientRect();
+  return (cy - sr.top) > sr.height - 135 && Math.abs((cx - sr.left) - sr.width / 2) < 110;
+}
+
+function renderOsStack() {
+  const pinned = pinnedSessions();
+  if (!pinned.length) return;
+  const cur = getSession(activeId);
+  const row = document.getElementById('osBubbleRow');
+  row.innerHTML = '';
+  pinned.forEach(s => {
+    const h = document.createElement('div');
+    h.className = 'os-head' + (s.id === activeId ? ' active' : '') + (s.status === 'blocked' ? ' blocked' : '');
+    const dc = s.status === 'blocked' ? 'var(--blocked)' : s.status === 'working' ? 'var(--working)' : s.status === 'done' ? 'var(--done)' : 'var(--idle)';
+    h.innerHTML = `<span>${s.harness.slice(0,3)}</span><span class="h-dot" style="background:${dc};"></span>`;
+    let st = null;
+    h.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const r = h.getBoundingClientRect();
+      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, drag: false, clone: null };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (!st.drag && Math.hypot(e.clientX - st.sx, e.clientY - st.sy) > 18) {
+        st.drag = true;
+        st.clone = h.cloneNode(true);
+        st.clone.classList.add('dragging-head');
+        document.body.appendChild(st.clone);
+        h.style.opacity = '0.25';
+        showDismissZone('Drag down to dismiss bubble');
+      }
+      if (!st.drag) return;
+      st.clone.style.left = (e.clientX - st.ox) + 'px';
+      st.clone.style.top = (e.clientY - st.oy) + 'px';
+      dismissZone.classList.toggle('armed', isOverDismiss(e.clientX, e.clientY));
+    });
+    const endH = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const d = st.drag;
+      const arm = d && isOverDismiss(e.clientX, e.clientY);
+      if (st.clone) st.clone.remove();
+      h.style.opacity = '';
+      hideDismissZone();
+      st = null;
+      if (d) {
+        if (arm) {
+          s.pinned = false;
+          if (!pinnedSessions().length) osExpanded = false;
+          showToast(`Dismissed ${s.title}`, 'Restore', () => { s.pinned = true; renderAll(); });
+          renderAll();
+        }
+      } else {
+        if (s.id === activeId) { osExpanded = false; renderAll(); }
+        else { activeId = s.id; renderAll(); }
+      }
+    };
+    window.addEventListener('pointerup', endH);
+    window.addEventListener('pointercancel', endH);
+    row.appendChild(h);
+  });
+  document.getElementById('osDot').className = 'dot ' + cur.status;
+  document.getElementById('osHost').textContent = cur.host;
+  document.getElementById('osTitle').textContent = cur.title;
+  document.getElementById('osHarness').textContent = cur.harness;
+  document.getElementById('osTerm').innerHTML = cur.output;
+}
+
+document.getElementById('osExpanded').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('osExpanded')) { osExpanded = false; renderAll(); }
+});
+
+// Unified draggable floating bubble
+const bubbleEl = document.getElementById('floatBubble');
+let dragB = null;
+bubbleEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const sr = document.getElementById('screen').getBoundingClientRect();
+  const br = bubbleEl.getBoundingClientRect();
+  dragB = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ol: br.left - sr.left, ot: br.top - sr.top, moved: false };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!dragB || e.pointerId !== dragB.id) return;
+  const dx = e.clientX - dragB.sx, dy = e.clientY - dragB.sy;
+  if (!dragB.moved && Math.hypot(dx, dy) > 20) {
+    dragB.moved = true;
+    bubbleEl.classList.add('dragging');
+    showDismissZone('Drag here to dismiss bubble');
+  }
+  if (!dragB.moved) return;
+  const sr = document.getElementById('screen').getBoundingClientRect();
+  bubbleEl.style.left = Math.max(4, Math.min(sr.width - 58, dragB.ol + dx)) + 'px';
+  bubbleEl.style.right = 'auto';
+  bubbleEl.style.top = Math.max(36, Math.min(sr.height - 64, dragB.ot + dy)) + 'px';
+  const arm = isOverDismiss(e.clientX, e.clientY);
+  dismissZone.classList.toggle('armed', arm);
+  bubbleEl.classList.toggle('dismissing', arm);
+});
+function endB(e, cancel) {
+  if (!dragB || e.pointerId !== dragB.id) return;
+  const mv = dragB.moved;
+  const arm = mv && !cancel && isOverDismiss(e.clientX, e.clientY);
+  bubbleEl.classList.remove('dragging', 'dismissing');
+  hideDismissZone();
+  dragB = null;
+  if (cancel) return;
+  if (arm) {
+    bubbleDismissed = true;
+    showToast('Bubble dismissed', 'Restore', () => { bubbleDismissed = false; renderAll(); });
+    renderAll();
+    return;
+  }
+  if (mv) {
+    const sr = document.getElementById('screen').getBoundingClientRect();
+    const br = bubbleEl.getBoundingClientRect();
+    bubbleEl.style.top = Math.max(42, Math.min(sr.height - 110, br.top - sr.top)) + 'px';
+    bubbleEl.style.left = ((br.left - sr.left) + 27 < sr.width / 2 ? 8 : sr.width - 62) + 'px';
+    bubbleEl.style.right = 'auto';
+  } else {
+    if (mode === 'os') { osExpanded = true; renderAll(); }
+    else { mode = 'os'; osExpanded = true; setTopBtn('mAndroidBubble'); renderAll(); }
+  }
+}
+window.addEventListener('pointerup', (e) => endB(e, false));
+window.addEventListener('pointercancel', (e) => endB(e, true));
+
+// Wire navigation
+function closeAllSheets() {
+  document.getElementById('keysSheet').classList.remove('open');
+  document.getElementById('addPcSheet').classList.remove('open');
+  document.getElementById('tunnelsSheet').classList.remove('open');
+}
+document.getElementById('mHome').onclick = () => { closeAllSheets(); mode = 'home'; setTopBtn('mHome'); renderAll(); };
+document.getElementById('mKeys').onclick = () => { closeAllSheets(); openKeys(); };
+document.getElementById('mAddPc').onclick = () => { closeAllSheets(); openAddPc(null); };
+document.getElementById('mTerminal').onclick = () => { closeAllSheets(); mode = 'terminal'; bubbleDismissed = false; setTopBtn('mTerminal'); renderAll(); };
+document.getElementById('mTunnels').onclick = () => { closeAllSheets(); openTunnels(); };
+document.getElementById('mAndroidBubble').onclick = () => { closeAllSheets(); mode = 'os'; osExpanded = false; bubbleDismissed = false; setTopBtn('mAndroidBubble'); renderAll(); };
+
+document.getElementById('homeKeysBtn').onclick = openKeys;
+document.getElementById('homeTunnelsBtn').onclick = openTunnels;
+document.getElementById('homeAddPcBtn').onclick = () => openAddPc(null);
+document.getElementById('termTunnelsBtn').onclick = openTunnels;
+document.getElementById('termHomeBtn').onclick = () => { mode = 'home'; setTopBtn('mHome'); renderAll(); };
+document.getElementById('closeKeys').onclick = closeKeys;
+document.getElementById('closeAddPc').onclick = closeAddPc;
+document.getElementById('closeTunnels').onclick = closeTunnels;
+document.getElementById('exitOsBtn').onclick = () => { mode = 'home'; setTopBtn('mHome'); renderAll(); };
+document.getElementById('osOpenFull').onclick = () => { mode = 'terminal'; osExpanded = false; setTopBtn('mTerminal'); renderAll(); };
+
+document.getElementById('osSendY').onclick = () => {
+  const s = getSession(activeId);
+  s.status = 'working';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">y</span>\n<span class="t-cyan">⠋</span> Running...<span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('osSendN').onclick = () => {
+  const s = getSession(activeId);
+  s.status = 'idle';
+  s.output = s.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-amber">n (denied)</span>\n<span class="t-dim">&gt; </span><span class="cursor"></span>`;
+  renderAll();
+};
+document.getElementById('toggleComposer').onclick = () => document.getElementById('composerDrawer').classList.toggle('open');
+document.getElementById('closeComposer').onclick = () => document.getElementById('composerDrawer').classList.remove('open');
+document.getElementById('composerSend').onclick = () => {
+  const inp = document.getElementById('composerInput');
+  const v = inp.value.trim();
+  if (!v) return;
+  const cur = getSession(activeId);
+  cur.output = cur.output.replace('<span class="cursor"></span>', '') + `\n<span class="t-green">&gt; ${v.replace(/</g,'&lt;')}</span>\n<span class="t-cyan">⠋</span> Running...<span class="cursor"></span>`;
+  cur.status = 'working';
+  inp.value = '';
+  renderAll();
+};
+['ctrlKey','altKey'].forEach(id => document.getElementById(id).onclick = (e) => e.target.classList.toggle('sticky'));
+
+renderAll();
+</script>
+</body>
+</html>

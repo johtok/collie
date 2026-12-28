@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v17 — Extensive Showcase (Sessions, Nesting &amp; Scrubber)</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #07080a;
+    --surface: #111216;
+    --surface2: #181a20;
+    --border: #252831;
+    --border-hi: #3a3f4b;
+    --text: #eceef2;
+    --muted: #8a909d;
+    --accent: #e8ecf2;
+    --accent-fg: #0b0c0e;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --danger: #ef4444;
+    --brand: #38bdf8;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px 12px 56px;
+    background: #050608; color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 6px; padding: 3px 7px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  h1 { font-size: 14.5px; margin: 0; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .cat-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .cat-pill {
+    font-size: 9.5px; padding: 2px 7px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--surface);
+  }
+  .cat-pill.active { border-color: var(--brand); color: var(--brand); }
+  .progress { height: 4px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--brand); transition: width 0.2s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: var(--bg); border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 10px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .opt.selected { border-color: var(--brand); background: #0a141d; box-shadow: 0 0 0 1px var(--brand) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--brand); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--brand); }
+  .badge { font-size: 9.5px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--brand); border: 1px solid rgba(56,189,248,0.35); margin-left: auto; }
+  .preview {
+    background: #090a0d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px; font-size: 10.5px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .row { display: flex; align-items: center; gap: 6px; padding: 5px 7px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+  .row.child { margin-left: 18px; border-color: #2c313d; background: #0e1014; }
+  .spacer { flex: 1; }
+  .chip { padding: 2px 7px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .chip.hi { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  .chip.danger { color: #ff8585; border-color: rgba(239,68,68,0.5); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; flex: 0 0 auto; }
+  .dot.w { background: var(--working); }
+  .dot.b { background: var(--blocked); }
+  .dot.d { background: var(--done); }
+  .nav { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 9px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .skip-link { background: none; border: none; color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer; text-decoration: underline; }
+  textarea {
+    width: 100%; min-height: 260px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.45; resize: vertical;
+  }
+  .note-input {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 7px; padding: 8px 9px; font: inherit; font-size: 11px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">=\__)
+ " "</div>
+    <div>
+      <h1>Collie v17 — Extensive Showcase</h1>
+      <div class="sub">14 deep UX decisions: renaming, sub-sessions, drag-reorder, scrubber, spaces &amp; multi-PC.</div>
+    </div>
+  </div>
+  <div class="cat-bar" id="catBar"></div>
+  <div class="progress"><div class="progress-bar" id="pbar"></div></div>
+  <div id="mount"></div>
+
+<script>
+const CATS = ['Sessions', 'Nesting', 'Scrubber', 'Touch', 'Spaces & PCs'];
+const STEPS = [
+  {
+    id: 'rename_trigger', cat: 'Sessions',
+    title: 'How to rename a Herdr session',
+    why: 'Needs to be fast on mobile without conflicting with single-tap open or left/right swipe.',
+    options: [
+      { id: 'long_press_sheet', label: 'Long-press session row → Rename in bottom sheet', rec: true,
+        html: '<div class="row"><span class="dot w"></span><b>api-refactor</b><span class="spacer"></span><span class="chip">hold 400ms</span></div><div class="row"><span>\uf044 Rename</span><span class="spacer"></span><span style="color:var(--muted)">input inline</span></div>' },
+      { id: 'term_title_tap', label: 'Tap session title inside Terminal header to rename',
+        html: '<div class="row"><span class="chip">lappy</span><b>api-refactor \uf044</b></div>' },
+      { id: 'both_rename', label: 'Both: long-press on Home AND tap title in Terminal',
+        html: '<div class="row"><span>Home hold + Terminal title tap</span></div>' }
+    ]
+  },
+  {
+    id: 'context_menu', cat: 'Sessions',
+    title: 'Session context menu (long-press on Home)',
+    why: 'One calm sheet for actions that don\'t deserve always-visible buttons.',
+    options: [
+      { id: 'bottom_sheet', label: 'Bottom sheet: Rename · Nest under… · Pin · Bubble · Close', rec: true,
+        html: '<div class="row"><b>api-refactor</b></div><div style="display:flex;gap:4px;flex-wrap:wrap"><span class="chip">\uf044 Rename</span><span class="chip">\uf0e8 Nest</span><span class="chip">\uf08d Pin</span><span class="chip">\uf075 Bubble</span><span class="chip danger">\uf1f8 Close</span></div>' },
+      { id: 'inline_bar', label: 'Expand action chips right beneath the row',
+        html: '<div class="row"><b>api-refactor</b></div><div class="row" style="justify-content:space-around"><span class="chip">\uf044</span><span class="chip">\uf0e8</span><span class="chip">\uf08d</span><span class="chip danger">\uf1f8</span></div>' }
+    ]
+  },
+  {
+    id: 'quick_peek', cat: 'Sessions',
+    title: 'Live terminal peek on Home rows',
+    why: 'See why an agent is blocked before opening it full-screen.',
+    options: [
+      { id: 'blocked_only', label: '1-line preview ONLY on blocked agents', rec: true,
+        html: '<div class="row"><span class="dot b"></span><span><b>train-eval</b><br><span style="color:var(--blocked)">Allow pytest? [y/n]</span></span></div><div class="row"><span class="dot w"></span><span><b>api-refactor</b> · working</span></div>' },
+      { id: 'always_minimal', label: 'Never show output on Home (strictly minimal)',
+        html: '<div class="row"><span class="dot b"></span><span><b>train-eval</b> · ml · blocked</span></div>' },
+      { id: 'expand_tap', label: 'Long-press or chevron to expand 3-line peek',
+        html: '<div class="row"><span class="dot w"></span><b>api-refactor</b><span class="spacer"></span><span class="chip">peek</span></div>' }
+    ]
+  },
+  {
+    id: 'nest_gesture', cat: 'Nesting',
+    title: 'How to make a session a sub-session of another',
+    why: 'Nesting worker/eval panes under a coordinator session keeps Home calm.',
+    options: [
+      { id: 'drag_onto', label: 'Drag session onto another (long-press → drop on parent)', rec: true,
+        html: '<div class="row" style="border-color:var(--brand)"><span class="dot b"></span><b>coordinator</b><span class="spacer"></span><span class="chip hi">drop here</span></div><div class="row child"><span>&lfloor; eval-run</span></div>' },
+      { id: 'sheet_pick', label: 'Long-press → "Nest under…" → pick parent from list',
+        html: '<div class="row"><span>\uf0e8 Nest "eval-run" under…</span></div><div class="row"><b>coordinator</b><span class="spacer"></span><span class="chip">select</span></div>' },
+      { id: 'both_nest', label: 'Both drag-onto-parent AND "Nest under…" in sheet',
+        html: '<div class="row"><span>Drag OR menu picker</span></div>' }
+    ]
+  },
+  {
+    id: 'nest_visual', cat: 'Nesting',
+    title: 'Sub-session visual style',
+    why: 'Show parent-child structure clearly without wasting mobile width.',
+    options: [
+      { id: 'indent_collapse', label: 'Indented tree (&lfloor;) + tap chevron to collapse children', rec: true,
+        html: '<div class="row"><span class="dot b"></span><b>coordinator</b><span class="chip">2</span><span class="spacer"></span><span>&blacktriangledown;</span></div><div class="row child"><span class="dot w"></span><span>&lfloor; api-worker</span></div><div class="row child"><span class="dot d"></span><span>&lfloor; test-runner</span></div>' },
+      { id: 'badge_only', label: 'Flat rows with subtle parent pill ("[coord]")',
+        html: '<div class="row"><span class="dot b"></span><b>coordinator</b></div><div class="row"><span class="dot w"></span><span>api-worker</span><span class="spacer"></span><span class="chip">coord</span></div>' },
+      { id: 'card_group', label: 'Grouped nested card border around parent + children',
+        html: '<div style="border:1px solid var(--border-hi);border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:4px"><div class="row"><b>coordinator</b></div><div class="row child">api-worker</div></div>' }
+    ]
+  },
+  {
+    id: 'nest_create', cat: 'Nesting',
+    title: 'Creating a new sub-session',
+    why: 'Make spawning a helper pane under an existing session effortless.',
+    options: [
+      { id: 'plus_in_parent', label: 'Optional "parent" selector inside + overlay (defaults to none)', rec: true,
+        html: '<div class="row"><span>New session</span><span class="spacer"></span><span class="chip">under: none &blacktriangledown;</span></div>' },
+      { id: 'context_new_child', label: 'Long-press parent → "New sub-session"',
+        html: '<div class="row"><span>\uf067 New sub-session under coordinator</span></div>' }
+    ]
+  },
+  {
+    id: 'nest_close_parent', cat: 'Nesting',
+    title: 'When closing a parent session',
+    why: 'Avoid accidentally killing child agent panes.',
+    options: [
+      { id: 'promote', label: 'Promote sub-sessions to top-level (safest)', rec: true,
+        html: '<div class="row"><span>coordinator closed &rarr; children stay alive at root</span></div>' },
+      { id: 'ask_both', label: 'Ask: "Close only parent" or "Close all (3)"',
+        html: '<div style="display:flex;gap:5px"><span class="chip" style="flex:1;text-align:center">parent only</span><span class="chip danger" style="flex:1;text-align:center">close all (3)</span></div>' },
+      { id: 'close_all', label: 'Close parent + all sub-sessions together',
+        html: '<div class="row" style="color:#ff8585">Closes entire group</div>' }
+    ]
+  },
+  {
+    id: 'scrubber_reorder', cat: 'Scrubber',
+    title: 'Drag to reorder in the Edge Scrubber',
+    why: 'Keep your most-used terminals right under your thumb.',
+    options: [
+      { id: 'hold_drag_bulb', label: 'Long-press a scrubber bulb to drag & reorder live', rec: true,
+        html: '<div class="row"><span style="color:var(--muted)">hold bulb &rarr; drag up/down &rarr; order saved</span><span class="spacer"></span><span style="width:12px;height:30px;border:1px solid var(--brand);border-radius:4px;background:var(--surface2)"></span></div>' },
+      { id: 'mirror_home', label: 'Reorder on Home only (scrubber mirrors Home order)',
+        html: '<div class="row"><span>Home order === Scrubber order</span></div>' }
+    ]
+  },
+  {
+    id: 'scrubber_hud', cat: 'Scrubber',
+    title: 'Edge Scrubber drag preview HUD',
+    why: 'See which session you\'re landing on before lifting your thumb.',
+    options: [
+      { id: 'name_status', label: 'Floating pill: host · name · status', rec: true,
+        html: '<div class="row"><span class="dot b"></span><b>lappy · train-eval · blocked</b></div>' },
+      { id: 'mini_peek', label: 'Pill + 2-line mini terminal peek',
+        html: '<div class="preview" style="padding:6px"><b>train-eval · blocked</b><span style="color:var(--blocked)">Run pytest? [y] Allow  [n] Deny</span></div>' },
+      { id: 'nested_tree', label: 'Group sub-session bulbs subtly indented under parent',
+        html: '<div class="row"><span style="color:var(--muted)">parent bulb full width, child bulbs smaller</span></div>' }
+    ]
+  },
+  {
+    id: 'scrubber_gestures', cat: 'Scrubber',
+    title: 'Extra gesture on Edge Scrubber',
+    why: 'Optional power-user shortcut while scrubbing.',
+    options: [
+      { id: 'pull_left_unpin', label: 'Pull bulb left off the track to unpin', rec: true,
+        html: '<div class="row"><span>&larr; pull off rail = unpin</span><span class="spacer"></span><span class="chip">\uf08d</span></div>' },
+      { id: 'none_simple', label: 'Keep scrubber strictly switch-only (no extra gestures)',
+        html: '<div class="row"><span>Scrub only</span></div>' }
+    ]
+  },
+  {
+    id: 'home_reorder', cat: 'Touch',
+    title: 'Reordering sessions on Home',
+    why: 'Decide between manual ordering and automatic Needs-You priority.',
+    options: [
+      { id: 'needs_you_pinned', label: 'Pinned manual drag order + unpinned auto-sort (blocked first)', rec: true,
+        html: '<div class="row"><span>Pinned: drag order · Others: blocked &rarr; done &rarr; working</span></div>' },
+      { id: 'auto_only', label: 'Always auto-sort by status (blocked always on top)',
+        html: '<div class="row"><span class="dot b"></span><b>blocked always #1</b></div>' },
+      { id: 'manual_all', label: 'Full manual drag-and-drop everywhere',
+        html: '<div class="row"><span>\u2630 drag any row to reorder</span></div>' }
+    ]
+  },
+  {
+    id: 'term_touch', cat: 'Touch',
+    title: 'Terminal drag vs text selection',
+    why: 'Avoid fighting scrollback when trying to copy text.',
+    options: [
+      { id: 'drag_scroll_hold_sel', label: '1-finger drag scrolls · long-press selects text + Copy', rec: true,
+        html: '<div class="row"><span>drag = scroll · hold = select</span></div>' },
+      { id: 'sel_mode_btn', label: 'Toggle "Select" mode from expanded "…" dock',
+        html: '<div class="row"><span class="chip">\uf246 select</span><span style="color:var(--muted)">dedicated mode</span></div>' }
+    ]
+  },
+  {
+    id: 'per_term_scale', cat: 'Touch',
+    title: 'Per-terminal scaling (zoom / font size)',
+    why: 'Different shells (wide tables, coding agents, logs) benefit from their own zoom level.',
+    options: [
+      { id: 'remember_per_session', label: 'Save zoom per session (fallback to default 10.8pt for new ones)', rec: true,
+        html: '<div class="row"><span><b>api-refactor</b></span><span class="spacer"></span><span class="chip">10.8pt</span></div><div class="row"><span><b>htop / logs</b></span><span class="spacer"></span><span class="chip hi">8.2pt</span></div>' },
+      { id: 'per_session_with_reset', label: 'Per-session zoom + "reset to default" tap on the toast pill',
+        html: '<div class="row"><span>pinch &rarr;</span><span class="chip hi">8.5pt · reset</span><span class="spacer"></span><span style="color:var(--muted)">per term</span></div>' },
+      { id: 'global_only', label: 'Single global font size shared across all terminals',
+        html: '<div class="row"><span>All sessions share 10.8pt</span></div>' }
+    ]
+  },
+  {
+    id: 'multi_pc', cat: 'Spaces & PCs',
+    title: 'Multi-PC Home layout & Herdr spaces',
+    why: 'How Collie scales when 2+ PCs are connected at once.',
+    options: [
+      { id: 'unified_needs_you', label: 'Unified sessions list (all PCs, blocked first) + PC cards below', rec: true,
+        html: '<div class="row"><span class="dot b"></span><b>gpu-box · train-eval</b><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div><div class="row"><span class="dot w"></span><b>lappy · api-refactor</b><span class="spacer"></span><span style="color:var(--muted)">working</span></div>' },
+      { id: 'per_pc_grouped', label: 'Sessions nested inside each PC card',
+        html: '<div class="preview"><b>lappy</b><div class="row">api-refactor</div><b>gpu-box</b><div class="row">train-eval</div></div>' },
+      { id: 'space_editable', label: 'Allow creating & renaming Herdr spaces on mobile too',
+        html: '<div class="row"><span class="chip">api \uf044</span><span class="chip">ml</span><span class="chip hi">+</span></div>' }
+    ]
+  },
+  {
+    id: 'next_step', cat: 'Spaces & PCs',
+    title: 'What should I build after this round?',
+    why: 'Tell me how aggressively to ship these.',
+    options: [
+      { id: 'implement_all_code', label: 'Implement all choices in code, test & hold APK', rec: true,
+        html: '<div class="row"><b>Code + tests + screenshots first</b></div>' },
+      { id: 'implement_and_apk', label: 'Implement all choices & ship v0.1.0-alpha.15 APK',
+        html: '<div class="row"><b>Ship v0.1.0-alpha.15</b></div>' },
+      { id: 'build_interactive_proto', label: 'Build a full interactive HTML prototype first',
+        html: '<div class="row"><b>v18 interactive prototype</b></div>' }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v17 Extensive Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- [${s.cat}] ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const catBar = document.getElementById('catBar');
+  const currentCat = idx < STEPS.length ? STEPS[idx].cat : '';
+  catBar.innerHTML = CATS.map(c => `<span class="cat-pill ${c === currentCat ? 'active' : ''}">${c}</span>`).join('');
+
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie v17 full blueprint</div>
+        <div class="step-why">Tap Copy below and paste back into chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Anything else you want? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\uf0c5 Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>${s.cat} · ${idx + 1} of ${STEPS.length}</span><button class="skip-link" id="jumpEnd">Jump to summary</button></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('jumpEnd').onclick = () => { idx = STEPS.length; render(); };
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

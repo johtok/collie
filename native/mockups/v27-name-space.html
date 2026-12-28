@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v27 — Give Names Room to Breathe</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --done: #22c55e;
+    --blocked: #f59e0b;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 3px; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .progress { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--text); transition: width 0.2s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.48; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: #08090c; border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 11px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--text); background: #101319; box-shadow: 0 0 0 1px rgba(240,242,245,0.28) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--text); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--text); }
+  .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); margin-left: auto; text-transform: uppercase; }
+  .preview {
+    background: #000; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; display: flex; flex-direction: column; gap: 6px; width: 100%;
+  }
+  .phone-bar {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    background: #080809; border: 1px solid var(--border); border-radius: 7px; padding: 5px;
+  }
+  .tbtn {
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    background: var(--surface); border: 1px solid var(--border-hi); color: var(--text);
+    border-radius: 6px; font-size: 12px; min-width: 38px; height: 38px;
+  }
+  .tbtn.ghost { background: transparent; border-color: transparent; }
+  .tbtn.pri { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; padding: 0 12px; }
+  .title-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+  .bar-mark { width: 3px; height: 22px; border-radius: 1.5px; background: var(--blocked); flex: 0 0 auto; }
+  .nav { display: flex; gap: 8px; margin-top: 13px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  textarea {
+    width: 100%; min-height: 180px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.48;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <h1>Collie v27 — Give Names Room to Breathe</h1>
+  <div class="sub">Keep big 38–40px thumb targets WITHOUT crushing session &amp; PC names</div>
+  <div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  <div id="mount"></div>
+
+<script>
+const DOG = './assets/glyph-collie_solid.png';
+const STEPS = [
+  {
+    id: 'term_topbar',
+    title: 'Focused Terminal top bar (where buttons crowd the name)',
+    why: 'On a ~360dp phone, 5 icon buttons leave almost zero room for "api-refactor [pi]".',
+    options: [
+      { id: 'collapse_overflow', label: 'Keep ONLY dog · title · + · ⋯ (tunnels, bubble, close inside ⋯)', rec: true,
+        html: `<div class="phone-bar"><span class="tbtn"><img src="${DOG}" width="24" height="18" style="object-fit:contain"></span><div class="title-text"><b>refactor-auth</b><div style="color:var(--muted);font-size:9.5px">lappy · working</div></div><span class="tbtn">\u{f067}</span><span class="tbtn">\u{f142}</span></div>` },
+      { id: 'hide_host_pill', label: 'Drop host pill ("lappy") when ≤1 PC connected (frees ~64px)',
+        html: `<div class="phone-bar"><span class="tbtn"><img src="${DOG}" width="24" height="18" style="object-fit:contain"></span><span class="title-text"><b>refactor-auth [pi]</b></span><span class="tbtn">\u{f067}</span><span class="tbtn">\u{f142}</span></div>` },
+      { id: 'two_line_actions', label: 'Row 1: full-width title · Row 2: slim action strip (rarely crowded)',
+        html: `<div class="phone-bar" style="flex-direction:column;align-items:stretch;gap:4px"><div style="display:flex;align-items:center;gap:6px"><span class="tbtn"><img src="${DOG}" width="24" height="18" style="object-fit:contain"></span><span class="title-text"><b>lappy · refactor-auth [pi]</b></span><span class="tbtn">\u{f00d}</span></div><div style="display:flex;gap:5px"><span class="tbtn" style="flex:1;height:32px;font-size:10px">\u{f067} new</span><span class="tbtn" style="flex:1;height:32px;font-size:10px">\u{f0ac} ports</span><span class="tbtn" style="flex:1;height:32px;font-size:10px">\u{f075} bubble</span></div></div>` },
+      { id: 'ghost_icons', label: 'Keep all icons visible, but borderless/quiet so name stays dominant',
+        html: `<div class="phone-bar"><span class="tbtn ghost"><img src="${DOG}" width="22" height="16" style="object-fit:contain"></span><span class="title-text"><b>refactor-auth</b></span><span class="tbtn ghost" style="min-width:34px">\u{f067}</span><span class="tbtn ghost" style="min-width:34px">\u{f0ac}</span><span class="tbtn ghost" style="min-width:34px">\u{f00d}</span></div>` }
+    ]
+  },
+  {
+    id: 'pc_card_layout',
+    title: 'Home PC card layout',
+    why: 'Free up horizontal space for long PC names & SSH hostnames.',
+    options: [
+      { id: 'tap_card_gear_only', label: 'Tap whole PC card to connect · just quiet ⚙ on the right', rec: true,
+        html: `<div class="phone-bar" style="padding:10px"><div class="title-text"><b>lappy</b> <span style="color:var(--muted)">[direct]</span><div style="color:var(--muted);font-size:9.5px">johtok@192.168.50.209:22 · tap to connect</div></div><span class="tbtn ghost">\u{f013}</span></div>` },
+      { id: 'stacked_buttons', label: 'Top row: full name + host · Bottom row: ⚙ edit + full-width connect',
+        html: `<div class="phone-bar" style="flex-direction:column;align-items:stretch;gap:6px;padding:9px"><div class="title-text"><b>gpu-box</b> <span style="color:var(--muted)">[jump: bastion.corp]</span><div style="color:var(--muted);font-size:9.5px">dev@100.64.0.42:22</div></div><div style="display:flex;gap:6px"><span class="tbtn">\u{f013}</span><span class="tbtn pri" style="flex:1">\u{f120} connect</span></div></div>` }
+    ]
+  },
+  {
+    id: 'session_pin_visual',
+    title: 'Pin button visual weight on Home session rows',
+    why: 'Big 38×38 white pill blocks steal focus from the session title.',
+    options: [
+      { id: 'ghost_pin_38', label: 'Keep 38×38 hit box, drop heavy border/bg (bright white icon = pinned, dim = unpinned)', rec: true,
+        html: `<div class="phone-bar" style="padding:8px 6px"><span class="bar-mark"></span><div class="title-text"><b>train-eval</b><div style="color:var(--muted);font-size:9.5px">ml · blocked</div></div><span class="tbtn ghost" style="color:#f4f6fa">\u{f08d}</span></div><div class="phone-bar" style="padding:8px 6px"><span class="bar-mark" style="background:#3a404c"></span><div class="title-text"><b>ssh-shell</b><div style="color:var(--muted);font-size:9.5px">~</div></div><span class="tbtn ghost" style="color:#555b68">\u{f08d}</span></div>` },
+      { id: 'keep_boxed_pin', label: 'Keep boxed/filled pin button (current alpha.17 look)',
+        html: `<div class="phone-bar" style="padding:8px 6px"><span class="bar-mark"></span><div class="title-text"><b>train-eval</b><div style="color:var(--muted);font-size:9.5px">ml · blocked</div></div><span class="tbtn pri" style="min-width:38px">\u{f08d}</span></div>` }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v27 Name Space Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  return lines.join('\n');
+}
+
+function render() {
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie v27 layout picks</div>
+        <textarea id="outText" readonly></textarea>
+        <button class="btn primary" id="copyBtn">\u{f0c5} Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => msg.textContent = 'Copied! Paste into chat.').catch(() => {
+          out.select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+        });
+      } else {
+        out.select(); document.execCommand('copy'); msg.textContent = 'Copied!';
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>Layout · ${idx + 1} of ${STEPS.length}</span></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

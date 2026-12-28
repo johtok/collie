@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v15 — Design Showcase (Round 3)</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #07080a;
+    --surface: #111216;
+    --surface2: #181a20;
+    --border: #252831;
+    --border-hi: #3a3f4b;
+    --text: #eceef2;
+    --muted: #8a909d;
+    --accent: #e8ecf2;
+    --accent-fg: #0b0c0e;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --idle: #6b7280;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px 12px 48px;
+    background: #050608; color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 680px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 6px; padding: 3px 7px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  h1 { font-size: 14.5px; margin: 0; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .progress { height: 4px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--blocked); transition: width 0.2s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    background: var(--bg); border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 10px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--blocked); background: #171209; box-shadow: 0 0 0 1px var(--blocked) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--blocked); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--blocked); }
+  .badge { font-size: 9.5px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--blocked); border: 1px solid rgba(245,158,11,0.35); margin-left: auto; }
+  .preview {
+    background: #090a0d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px; font-size: 10.5px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+  .spacer { flex: 1; }
+  .chip { padding: 3px 7px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .chip.hi { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; }
+  .dot.b { background: var(--blocked); }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.85)} }
+  .dot.pulse { animation: pulse 1.4s ease-in-out infinite; box-shadow: 0 0 8px rgba(245,158,11,0.65); }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); display: inline-block; }
+  .nav { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 9px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  textarea {
+    width: 100%; min-height: 200px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 11px; line-height: 1.45; resize: vertical;
+  }
+  .note-input {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 7px; padding: 8px 9px; font: inherit; font-size: 11px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">=\__)
+ " "</div>
+    <div>
+      <h1>Collie v15 — Showcase Round 3</h1>
+      <div class="sub">Final polish: startup flow, gestures, top bar, theme, font, cursor &amp; motion.</div>
+    </div>
+  </div>
+  <div class="progress"><div class="progress-bar" id="pbar"></div></div>
+  <div id="mount"></div>
+
+<script>
+const STEPS = [
+  {
+    id: 'startup_screen',
+    title: 'Default startup screen',
+    why: 'Balance instant terminal return vs seeing all agents first.',
+    options: [
+      { id: 'home', label: 'Always open Home overview first', rec: true,
+        html: '<div class="row"><b>Home</b><span style="color:var(--muted)">· see blocked agents immediately</span></div>' },
+      { id: 'last_term', label: 'Jump straight into last active terminal',
+        html: '<div class="row"><b>Terminal</b><span style="color:var(--muted)">· fastest back to typing</span></div>' }
+    ]
+  },
+  {
+    id: 'swipe_right',
+    title: 'Swipe right on a session row',
+    why: 'Left-swipe closes — right-swipe can stay empty or toggle pin.',
+    options: [
+      { id: 'pin_toggle', label: 'Swipe right to Pin / Unpin session', rec: true,
+        html: '<div class="row"><span style="color:var(--working);font-weight:700">&rarr; \uf08d pin</span><span class="spacer"></span><span>refactor-auth</span></div>' },
+      { id: 'disabled', label: 'Keep swipe right disabled (fewer accidental triggers)',
+        html: '<div class="row"><span>refactor-auth</span><span class="spacer"></span><span style="color:var(--muted)">left only</span></div>' }
+    ]
+  },
+  {
+    id: 'home_topbar',
+    title: 'Top bar icons on Home',
+    why: 'Keep every tool 1 tap away vs an even calmer top bar.',
+    options: [
+      { id: 'minimal_gear', label: 'Calm bar: just gear (\uf013) + "+ pc" (Keys & Replies inside Settings)', rec: true,
+        html: '<div class="row"><b>=\__)</b><span class="spacer"></span><span class="chip">\uf013</span><span class="chip hi">+ pc</span></div>' },
+      { id: 'keep_all', label: 'Keep all 3 icons (Key Vault, Quick Replies, Settings) + "+ pc"',
+        html: '<div class="row"><b>=\__)</b><span class="spacer"></span><span class="chip">\uf084</span><span class="chip">\uf0e7</span><span class="chip">\uf013</span><span class="chip hi">+ pc</span></div>' }
+    ]
+  },
+  {
+    id: 'default_theme',
+    title: 'Default theme palette',
+    why: 'What new installs see on first launch.',
+    options: [
+      { id: 'pi', label: 'Pi / Ink (OLED black + crisp white)', rec: true,
+        html: '<div class="row"><span class="swatch" style="background:#08090b"></span><span class="swatch" style="background:#e8ecf2"></span><span class="swatch" style="background:#22c55e"></span><span>Pi / Ink</span></div>' },
+      { id: 'gruvbox', label: 'Gruvbox (warm dark+light pair)',
+        html: '<div class="row"><span class="swatch" style="background:#282828"></span><span class="swatch" style="background:#fabd2f"></span><span class="swatch" style="background:#b8bb26"></span><span>Gruvbox</span></div>' },
+      { id: 'tokyo', label: 'Tokyo Night (cool blue/violet)',
+        html: '<div class="row"><span class="swatch" style="background:#1a1b26"></span><span class="swatch" style="background:#7aa2f7"></span><span class="swatch" style="background:#9ece6a"></span><span>Tokyo Night</span></div>' },
+      { id: 'catppuccin', label: 'Catppuccin (soft pastel pair)',
+        html: '<div class="row"><span class="swatch" style="background:#1e1e2e"></span><span class="swatch" style="background:#89b4fa"></span><span class="swatch" style="background:#a6e3a1"></span><span>Catppuccin</span></div>' }
+    ]
+  },
+  {
+    id: 'font_size',
+    title: 'Default terminal font size',
+    why: 'Starting density before you pinch-to-zoom.',
+    options: [
+      { id: '10.8', label: '10.8pt — balanced (current default)', rec: true,
+        html: '<div class="row"><span style="font-size:10.8px">cargo test --workspace</span></div>' },
+      { id: '9.5', label: '9.5pt — dense (fits ~80 cols on phone)',
+        html: '<div class="row"><span style="font-size:9.5px">cargo test --workspace --locked</span></div>' },
+      { id: '12.2', label: '12.2pt — comfortable / larger text',
+        html: '<div class="row"><span style="font-size:12.2px">cargo test</span></div>' }
+    ]
+  },
+  {
+    id: 'cursor_style',
+    title: 'Terminal cursor style',
+    why: 'Visual clarity without obscuring the character under the cursor.',
+    options: [
+      { id: 'underline', label: 'Underline (current)', rec: true,
+        html: '<div class="row"><span>&gt; ls <span style="border-bottom:2px solid var(--accent)">&nbsp;</span></span></div>' },
+      { id: 'block', label: 'Solid block',
+        html: '<div class="row"><span>&gt; ls <span style="background:var(--accent);color:#000">&nbsp;</span></span></div>' },
+      { id: 'bar', label: 'Thin vertical bar',
+        html: '<div class="row"><span>&gt; ls <span style="border-left:2px solid var(--accent)">&nbsp;</span></span></div>' }
+    ]
+  },
+  {
+    id: 'bulb_motion',
+    title: 'Blocked status bulb motion',
+    why: 'Draw the eye to waiting agents without distracting.',
+    options: [
+      { id: 'pulse_blocked', label: 'Subtle pulse on "blocked" only', rec: true,
+        html: '<div class="row"><span class="dot b pulse"></span><span>train-eval · blocked</span></div>' },
+      { id: 'static', label: 'Static solid dots (zero motion)',
+        html: '<div class="row"><span class="dot b"></span><span>train-eval · blocked</span></div>' }
+    ]
+  },
+  {
+    id: 'auto_connect',
+    title: 'Auto-connect on cold launch',
+    why: 'Connect immediately to your last PC vs wait for a tap.',
+    options: [
+      { id: 'auto_key_only', label: 'Auto-connect if last PC uses saved SSH key', rec: true,
+        html: '<div class="row"><span>lappy</span><span class="spacer"></span><span style="color:var(--done)">connecting…</span></div>' },
+      { id: 'manual', label: 'Always wait for tap on Home',
+        html: '<div class="row"><span>lappy</span><span class="spacer"></span><span class="chip hi">connect</span></div>' }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v15 Round-3 Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Done</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Round-3 spec</div>
+        <div class="step-why">Tap Copy below and paste back into the chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Any extra tweak? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\uf0c5 Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>Question ${idx + 1} of ${STEPS.length}</span><span>${s.id}</span></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

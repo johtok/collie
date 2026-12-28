@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v22 — Multi-Angle Tamagotchi Sprite Sheet</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --done: #22c55e;
+    --blocked: #f59e0b;
+    --working: #4aa8ff;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  h1 { font-size: 15px; margin: 0 0 3px; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 14px; }
+  .stage-wrap {
+    background: #000; border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 14px; margin-bottom: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .stage {
+    width: 100%; height: 180px; border-radius: 10px; background: #000;
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none; position: relative;
+  }
+  .stage img {
+    max-height: 150px; max-width: 80%; image-rendering: pixelated; image-rendering: crisp-edges;
+    transition: transform 0.16s ease;
+  }
+  .stage.bounce img { transform: translateY(-8px) scale(1.04); }
+  .mood-badge {
+    position: absolute; top: 8px; right: 10px; font-size: 10px;
+    padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border-hi);
+    background: var(--surface); color: var(--text);
+  }
+  .tama-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .tama-btn {
+    padding: 6px 11px; border-radius: 99px; border: 1px solid var(--border-hi);
+    background: var(--surface); color: var(--muted); font: inherit; font-size: 10.5px; cursor: pointer;
+  }
+  .tama-btn.active { border-color: var(--text); color: var(--text); background: var(--surface2); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 12px;
+    padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .card.selected { border-color: var(--text); background: #12161d; }
+  .thumb {
+    width: 100%; height: 112px; background: #000; border: 1px solid var(--border); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; padding: 6px;
+  }
+  .thumb img { max-width: 100%; max-height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .label { font-size: 11px; font-weight: 700; }
+  .meta { font-size: 9.5px; color: var(--muted); text-align: center; }
+  .btn {
+    width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--accent);
+    background: var(--accent); color: var(--accent-fg); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; margin-top: 8px; min-height: 16px; }
+</style>
+</head>
+<body>
+  <h1>Collie v22 — Tamagotchi Border Collie (4 Angles)</h1>
+  <div class="sub">Sliced straight from Nano Banana · tap the stage to pet Collie!</div>
+
+  <div class="stage-wrap">
+    <div class="stage" id="stage">
+      <img id="stageImg" src="./assets/tama-side-orig.png" alt="Collie" />
+      <span class="mood-badge" id="moodBadge">idle · side</span>
+    </div>
+    <div class="tama-btns" id="modeBtns">
+      <button class="tama-btn active" data-k="side">idle (side)</button>
+      <button class="tama-btn" data-k="front">ready (front)</button>
+      <button class="tama-btn" data-k="three_quarter">working (3/4)</button>
+      <button class="tama-btn" data-k="sleep">quiet (sleep)</button>
+      <button class="tama-btn" id="autoBtn">auto cycle</button>
+    </div>
+    <div class="tama-btns" id="resBtns">
+      <button class="tama-btn" data-res="g12">12px</button>
+      <button class="tama-btn" data-res="g16">16px</button>
+      <button class="tama-btn" data-res="g20">20px</button>
+      <button class="tama-btn active" data-res="g24">24px ★</button>
+      <button class="tama-btn" data-res="g32">32px</button>
+      <button class="tama-btn" data-res="g48">48px</button>
+      <button class="tama-btn" data-res="bw">1-bit b&amp;w</button>
+    </div>
+  </div>
+
+  <div class="sub" style="margin-bottom:6px">Compare coarseness side by side (current angle):</div>
+  <div id="ladder" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px"></div>
+
+  <div class="grid" id="grid"></div>
+  <button class="btn" id="copyBtn">\u{f0c5} Lock in this Tamagotchi Collie set</button>
+  <div class="copied" id="msg"></div>
+
+<script>
+const POSES = [
+  { id: 'side',          label: 'Side Profile', meta: 'Idle / connecting', src: './assets/tama-side-orig.png' },
+  { id: 'front',         label: 'Front Sitting', meta: 'Home / greeting / icon', src: './assets/tama-front-orig.png' },
+  { id: 'three_quarter', label: '3/4 Trotting', meta: 'Working / done ♥', src: './assets/tama-three_quarter-orig.png' },
+  { id: 'sleep',         label: 'Curled Sleep', meta: 'All quiet / offline', src: './assets/tama-sleep-orig.png' }
+];
+let current = 'side';
+let res = 'g24';
+let autoTimer = null;
+
+function spriteSrc(id) {
+  return `./assets/tama-${id}-${res}.png`;
+}
+
+function renderLadder() {
+  const sizes = ['g12', 'g16', 'g20', 'g24', 'g32', 'g48'];
+  const el = document.getElementById('ladder');
+  el.innerHTML = sizes.map(s => `
+    <div class="card ${s === res ? 'selected' : ''}" data-s="${s}" style="padding:8px">
+      <div class="thumb" style="height:82px"><img src="./assets/tama-${current}-${s}.png" alt="${s}" /></div>
+      <div class="label" style="font-size:10px">${s.slice(1)}px</div>
+    </div>`).join('');
+  el.querySelectorAll('.card').forEach(c => {
+    c.onclick = () => {
+      res = c.dataset.s;
+      document.querySelectorAll('#resBtns .tama-btn').forEach(x => x.classList.toggle('active', x.dataset.res === res));
+      renderGrid();
+      setPose(current);
+    };
+  });
+}
+
+function setPose(id, labelText) {
+  current = id;
+  const p = POSES.find(x => x.id === id);
+  document.getElementById('stageImg').src = spriteSrc(id);
+  document.getElementById('moodBadge').textContent = labelText || `${id} · ${res}`;
+  document.querySelectorAll('.tama-btn[data-k]').forEach(b => b.classList.toggle('active', b.dataset.k === id));
+  document.querySelectorAll('.card[data-id]').forEach(c => c.classList.toggle('selected', c.dataset.id === id));
+  renderLadder();
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = POSES.map(p => `
+    <div class="card ${p.id === current ? 'selected' : ''}" data-id="${p.id}">
+      <div class="thumb"><img src="${spriteSrc(p.id)}" alt="${p.label}" /></div>
+      <div class="label">${p.label}</div>
+      <div class="meta">${p.meta}</div>
+    </div>`).join('');
+  grid.querySelectorAll('.card').forEach(c => c.onclick = () => setPose(c.dataset.id));
+}
+renderGrid();
+document.querySelectorAll('#resBtns .tama-btn').forEach(b => {
+  b.onclick = () => {
+    res = b.dataset.res;
+    document.querySelectorAll('#resBtns .tama-btn').forEach(x => x.classList.toggle('active', x.dataset.res === res));
+    renderGrid();
+    setPose(current);
+  };
+});
+document.querySelectorAll('.tama-btn[data-k]').forEach(b => b.onclick = () => setPose(b.dataset.k));
+
+document.getElementById('stage').onclick = () => {
+  const s = document.getElementById('stage');
+  setPose('three_quarter', 'happy ♥ · good dog!');
+  s.classList.add('bounce');
+  setTimeout(() => s.classList.remove('bounce'), 200);
+};
+
+document.getElementById('autoBtn').onclick = (e) => {
+  if (autoTimer) {
+    clearInterval(autoTimer); autoTimer = null;
+    e.target.classList.remove('active');
+    return;
+  }
+  e.target.classList.add('active');
+  let i = 0;
+  autoTimer = setInterval(() => {
+    i = (i + 1) % POSES.length;
+    setPose(POSES[i].id);
+  }, 1400);
+};
+
+document.getElementById('copyBtn').onclick = () => {
+  const txt = 'Collie v22 Mascot Lock-In:\n- Use Nano Banana 4-angle Tamagotchi Border Collie set (side, front, 3/4 trot, curled sleep)';
+  const msg = document.getElementById('msg');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => msg.textContent = 'Copied! Paste into chat.').catch(() => msg.textContent = txt);
+  } else {
+    msg.textContent = 'Say "lock in v22" in chat!';
+  }
+};
+setPose('side');
+</script>
+</body>
+</html>

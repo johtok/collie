@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v13 — Design Decision Showcase</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #07080a;
+    --surface: #111216;
+    --surface2: #181a20;
+    --border: #252831;
+    --border-hi: #3a3f4b;
+    --text: #eceef2;
+    --muted: #8a909d;
+    --accent: #e8ecf2;
+    --accent-fg: #0b0c0e;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --idle: #6b7280;
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --danger-border: rgba(239, 68, 68, 0.55);
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px 12px 48px;
+    background: #050608; color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 680px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 6px; padding: 3px 7px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  h1 { font-size: 14.5px; margin: 0; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .progress {
+    height: 4px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px;
+  }
+  .progress-bar { height: 100%; background: var(--working); transition: width 0.2s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .opt {
+    background: var(--bg); border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 10px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .opt.selected { border-color: var(--working); background: #0c121a; box-shadow: 0 0 0 1px var(--working) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--working); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--working); }
+  .badge { font-size: 9.5px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--working); border: 1px solid rgba(74,168,255,0.35); margin-left: auto; }
+  .preview {
+    background: #090a0d; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px; font-size: 10.5px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 7px; padding: 5px 6px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; flex: 0 0 auto; }
+  .dot.w { background: var(--working); }
+  .dot.b { background: var(--blocked); }
+  .dot.d { background: var(--done); }
+  .dot.i { background: var(--idle); }
+  .spacer { flex: 1; }
+  .chip { padding: 3px 7px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .chip.hi { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
+  .chip.dim { background: transparent; border-color: #464c5a; color: #b4bac6; }
+  .chip.danger { background: var(--danger-bg); color: #ff8585; border-color: var(--danger-border); font-weight: 700; }
+  .nav { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 9px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  textarea {
+    width: 100%; min-height: 190px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 11px; line-height: 1.45; resize: vertical;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+  .note-input {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 7px; padding: 8px 9px; font: inherit; font-size: 11px;
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">=\__)
+ " "</div>
+    <div>
+      <h1>Collie v13 — Mockup Showcase</h1>
+      <div class="sub">Pick your favorite option on each screen, then copy your answers back.</div>
+    </div>
+  </div>
+  <div class="progress"><div class="progress-bar" id="pbar"></div></div>
+  <div id="mount"></div>
+
+<script>
+const STEPS = [
+  {
+    id: 'home_density',
+    title: 'Home session row density',
+    why: 'Less text reduces scanning fatigue while keeping blocked agents obvious.',
+    options: [
+      {
+        id: 'minimal', label: 'Ultra-minimal (title + short status)', rec: true,
+        html: '<div class="row"><span class="dot b"></span><span><b>train-eval</b><br><span style="color:var(--muted)">ml · blocked</span></span><span class="spacer"></span><span class="chip">\uf08d</span></div>'
+      },
+      {
+        id: 'with_harness', label: 'Show harness tag ([claude] / [pi])',
+        html: '<div class="row"><span class="dot b"></span><span><b>train-eval [claude]</b><br><span style="color:var(--muted)">ml · blocked</span></span><span class="spacer"></span><span class="chip">\uf08d pinned</span></div>'
+      },
+      {
+        id: 'rich', label: 'Full metadata (space · source · status)',
+        html: '<div class="row"><span class="dot b"></span><span><b>train-eval [claude]</b><br><span style="color:var(--muted)">ml · herdr · blocked</span></span><span class="spacer"></span><span class="chip">\uf08d pinned</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'launcher',
+    title: 'New session (+) launcher',
+    why: 'You asked for + instead of + harness, installed-only, and an overlay.',
+    options: [
+      {
+        id: 'sheet_installed', label: 'Bottom-sheet overlay (installed only, no badges)', rec: true,
+        html: '<div style="display:flex;gap:6px;align-items:center"><span style="color:var(--text);font-weight:700">lappy</span><span class="spacer"></span><span class="chip">\uf0ac</span><span class="chip hi">+</span></div><div class="row"><span>\uf120</span><span><b>Pi</b></span><span class="spacer"></span><span style="color:var(--muted)">~/git/api</span></div><div class="row"><span>\uf120</span><span><b>Claude</b></span><span class="spacer"></span><span style="color:var(--muted)">~/ml/eval</span></div><div class="row"><span>$</span><span><b>Shell</b></span><span class="spacer"></span><span style="color:var(--muted)">~</span></div>'
+      },
+      {
+        id: 'sheet_icons', label: 'Compact 2-column grid overlay (installed only)',
+        html: '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px"><div class="row"><b>\uf120 Pi</b></div><div class="row"><b>\uf120 Claude</b></div><div class="row"><b>\uf120 Codex</b></div><div class="row"><b>$ Shell</b></div></div>'
+      }
+    ]
+  },
+  {
+    id: 'swipe_close',
+    title: 'Swipe-to-close feedback',
+    why: 'Apple HIG recommends revealing a red destructive action during drag.',
+    options: [
+      {
+        id: 'live_reveal', label: 'Slide row left to reveal red "close" bar', rec: true,
+        html: '<div style="position:relative;overflow:hidden;border-radius:6px;background:var(--danger);padding:6px 10px;display:flex;justify-content:flex-end;color:#fff;font-weight:700"><div style="position:absolute;left:0;top:0;bottom:0;right:68px;background:var(--surface);border-radius:6px;padding:6px 8px;display:flex;align-items:center;gap:6px"><span class="dot w"></span><span>refactor-auth</span></div><span>\uf1f8 close</span></div>'
+      },
+      {
+        id: 'instant_prompt', label: 'No slide animation — trigger prompt on release',
+        html: '<div class="row"><span class="dot w"></span><span>refactor-auth</span><span class="spacer"></span><span style="color:var(--muted)">&larr; swipe</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'close_confirm',
+    title: 'Close confirmation style',
+    why: 'Destructive actions should use red/error emphasis (never bright white primary) and sit in the thumb zone.',
+    options: [
+      {
+        id: 'bottom_sheet', label: 'Bottom-sheet modal + red "close" + Don\'t ask again', rec: true,
+        html: '<div style="color:var(--text);font-weight:700">Close "train-eval"?</div><div style="color:var(--muted)">Ends session and removes from pinned.</div><div class="row"><span>\uf204 Don\'t ask again</span></div><div style="display:flex;gap:6px"><span class="chip" style="flex:1;text-align:center">cancel</span><span class="chip danger" style="flex:1;text-align:center">\uf1f8 close</span></div>'
+      },
+      {
+        id: 'inline_danger', label: 'Keep inline card + switch "close" to red',
+        html: '<div class="row" style="justify-content:space-between"><span>Close "train-eval"?</span><span style="display:flex;gap:5px"><span class="chip">cancel</span><span class="chip danger">close</span></span></div>'
+      },
+      {
+        id: 'no_confirm_undo', label: 'No popup by default — close immediately with Undo toast',
+        html: '<div class="row" style="justify-content:space-between"><span>Closed "train-eval"</span><span style="color:var(--working);text-decoration:underline">Undo</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'settings_entry',
+    title: 'Settings & Themes entry point',
+    why: 'Confirmation popup mentions Settings, so the icon should match.',
+    options: [
+      {
+        id: 'gear', label: 'Gear icon (\uf013) opening "Settings & Themes"', rec: true,
+        html: '<div style="display:flex;gap:6px;justify-content:flex-end"><span class="chip">\uf084</span><span class="chip">\uf0e7</span><span class="chip hi">\uf013</span><span class="chip hi">+ pc</span></div>'
+      },
+      {
+        id: 'separate', label: 'Keep paint icon (\uf1fc) + add separate gear icon (\uf013)',
+        html: '<div style="display:flex;gap:6px;justify-content:flex-end"><span class="chip">\uf084</span><span class="chip">\uf0e7</span><span class="chip">\uf1fc</span><span class="chip hi">\uf013</span><span class="chip hi">+ pc</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'pin_style',
+    title: 'Pin button style on rows',
+    why: 'Low-contrast "+ pin" gets lost; icon-only saves horizontal space.',
+    options: [
+      {
+        id: 'icon_pinned', label: 'Icon-only when pinned, higher-contrast "+ pin" when off', rec: true,
+        html: '<div class="row"><span>train-eval</span><span class="spacer"></span><span class="chip">\uf08d</span></div><div class="row"><span>ssh-shell</span><span class="spacer"></span><span class="chip dim">+ pin</span></div>'
+      },
+      {
+        id: 'icon_both', label: 'Icon-only for both (filled vs muted pin)',
+        html: '<div class="row"><span>train-eval</span><span class="spacer"></span><span class="chip hi">\uf08d</span></div><div class="row"><span>ssh-shell</span><span class="spacer"></span><span class="chip dim">\uf08d</span></div>'
+      },
+      {
+        id: 'text_both', label: 'Keep text labels ("pinned" / "+ pin")',
+        html: '<div class="row"><span>train-eval</span><span class="spacer"></span><span class="chip">\uf08d pinned</span></div><div class="row"><span>ssh-shell</span><span class="spacer"></span><span class="chip dim">+ pin</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'terminal_chrome',
+    title: 'Terminal header & scrollback pill',
+    why: 'Clean header plus a jump-to-bottom pill when scrolled up.',
+    options: [
+      {
+        id: 'plus_and_bottom', label: 'Keep + button in header + show "\u2193 bottom" pill when scrolled up', rec: true,
+        html: '<div style="display:flex;gap:5px;align-items:center"><span class="dot b"></span><span class="chip">lappy</span><span>train-eval</span><span class="spacer"></span><span class="chip hi">+</span></div><div style="display:flex;justify-content:flex-end;margin-top:4px"><span class="chip">\u2193 bottom</span></div>'
+      },
+      {
+        id: 'ultra_clean', label: 'No + in terminal header (only "\u2193 bottom" pill when scrolled up)',
+        html: '<div style="display:flex;gap:5px;align-items:center"><span class="dot b"></span><span class="chip">lappy</span><span>train-eval</span></div><div style="display:flex;justify-content:flex-end;margin-top:4px"><span class="chip">\u2193 bottom</span></div>'
+      }
+    ]
+  },
+  {
+    id: 'tunnel_reuse',
+    title: 'Tunnel reuse behavior',
+    why: 'If a port is already forwarded, reuse it instead of opening a duplicate.',
+    options: [
+      {
+        id: 'reuse_full_port', label: 'Always tunnel full port & reuse if already active', rec: true,
+        html: '<div class="row"><span>\uf0ac 127.0.0.1:8766</span><span class="spacer"></span><span class="chip">reused</span></div>'
+      },
+      {
+        id: 'open_path', label: 'Reuse full-port tunnel, then open the clicked sub-path in Chrome',
+        html: '<div class="row"><span>\uf0ac :8766 &rarr; /v12-ux-audit.html</span><span class="spacer"></span><span class="chip">reused</span></div>'
+      }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v13 Mockup Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round(((idx) / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    const txt = summaryText();
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Done</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie design spec</div>
+        <div class="step-why">Tap Copy below and paste this right back into the chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Any extra note or tweak? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\uf0c5 Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = txt;
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>Question ${idx + 1} of ${STEPS.length}</span><span>${s.id}</span></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => {
+      answers[s.id] = btn.dataset.oid;
+      render();
+    };
+  });
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

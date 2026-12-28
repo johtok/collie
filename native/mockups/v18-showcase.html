@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collie v18 — Design Language &amp; Feel Showcase</title>
+<style>
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "CaskaydiaMonoNF";
+    src: url("./fonts/CaskaydiaMonoNerdFontMono-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050608;
+    --surface: #0e1014;
+    --surface2: #16181e;
+    --border: #23262e;
+    --border-hi: #393e4a;
+    --text: #eef0f4;
+    --muted: #8a909e;
+    --accent: #f0f2f5;
+    --accent-fg: #07080a;
+    --brand: #38bdf8;
+    --working: #4aa8ff;
+    --blocked: #f59e0b;
+    --done: #22c55e;
+    --danger: #ef4444;
+    --font: "CaskaydiaMonoNF", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px 13px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 12.5px;
+    max-width: 700px; margin-inline: auto;
+  }
+  .top { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+  .logo {
+    border: 1px solid var(--border-hi); border-radius: 7px; padding: 4px 8px;
+    font-size: 10px; line-height: 1.05; white-space: pre; background: #000;
+  }
+  h1 { font-size: 14.5px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .cat-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 11px; }
+  .cat-pill {
+    font-size: 9.5px; padding: 3px 8px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--surface);
+  }
+  .cat-pill.active { border-color: var(--text); color: var(--text); background: var(--surface2); }
+  .progress { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .progress-bar { height: 100%; background: var(--text); transition: width 0.22s ease; }
+  .step-card {
+    background: var(--surface); border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .step-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .step-q { font-size: 14px; font-weight: 700; line-height: 1.35; }
+  .step-why { font-size: 11px; color: var(--muted); line-height: 1.48; }
+  .options { display: flex; flex-direction: column; gap: 9px; }
+  .opt {
+    background: #08090c; border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 11px; cursor: pointer; text-align: left; color: inherit; font: inherit;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .opt.selected { border-color: var(--text); background: #101319; box-shadow: 0 0 0 1px rgba(240,242,245,0.28) inset; }
+  .opt-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  .radio {
+    width: 14px; height: 14px; border-radius: 99px; border: 1.5px solid var(--border-hi);
+    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .opt.selected .radio { border-color: var(--text); }
+  .opt.selected .radio::after { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--text); }
+  .badge { font-size: 9px; padding: 2px 6px; border-radius: 99px; background: var(--surface2); color: var(--text); border: 1px solid var(--border-hi); margin-left: auto; text-transform: uppercase; letter-spacing: 0.04em; }
+  .preview {
+    background: #060709; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; font-size: 10.5px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .row { display: flex; align-items: center; gap: 7px; padding: 6px 8px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+  .spacer { flex: 1; }
+  .chip { padding: 3px 8px; border-radius: 5px; background: var(--surface2); border: 1px solid var(--border-hi); font-size: 10px; color: var(--text); }
+  .chip.lg { padding: 7px 11px; font-size: 14px; border-radius: 7px; }
+  .chip.pill { border-radius: 99px; }
+  .chip.flat { border-color: transparent; background: #1a1d24; }
+  .dot { width: 7px; height: 7px; border-radius: 99px; flex: 0 0 auto; }
+  .dot.w { background: var(--working); }
+  .dot.b { background: var(--blocked); }
+  .dot.d { background: var(--done); }
+  .ring-dot { width: 9px; height: 9px; border-radius: 99px; border: 2px solid var(--blocked); background: transparent; flex: 0 0 auto; }
+  .bar-mark { width: 3px; height: 18px; border-radius: 2px; background: var(--blocked); flex: 0 0 auto; }
+  .nav { display: flex; gap: 8px; margin-top: 13px; }
+  .btn {
+    flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border-hi);
+    background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .skip-link { background: none; border: none; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; }
+  textarea {
+    width: 100%; min-height: 270px; background: #08090c; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 8px; padding: 10px;
+    font: inherit; font-size: 10.5px; line-height: 1.48; resize: vertical;
+  }
+  .note-input {
+    width: 100%; background: #08090c; color: var(--text); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 11px;
+  }
+  .copied { color: var(--done); font-size: 11.5px; text-align: center; min-height: 16px; }
+  .sheet-mock {
+    border-top: 1px solid var(--border-hi); border-radius: 14px 14px 6px 6px;
+    background: #12151b; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .grabber { width: 34px; height: 4px; border-radius: 99px; background: var(--border-hi); margin: 0 auto 3px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="logo">=\__)
+ " "</div>
+    <div>
+      <h1>Collie v18 — Design Language &amp; Feel</h1>
+      <div class="sub">Only fresh questions: visual craft, motion, ergonomics, tutorial &amp; decluttering</div>
+    </div>
+  </div>
+  <div class="cat-bar" id="catBar"></div>
+  <div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  <div id="mount"></div>
+
+<script>
+const CATS = ['Design System', 'Type & Status', 'Motion & Feel', 'Ergonomics', 'Onboarding & Calm'];
+const STEPS = [
+  {
+    id: 'visual_personality', cat: 'Design System',
+    title: 'Overall visual personality',
+    why: 'Sets the signature look of every screen — from Home cards to Settings sheets.',
+    options: [
+      { id: 'swiss_hairline', label: 'Swiss Hairline — crisp 1px borders, pure OLED black, zero glow', rec: true,
+        html: '<div class="row" style="border-radius:2px;background:#000;border-color:#2c303a"><b>lappy · 4</b><span class="spacer"></span><span style="color:var(--muted)">\u{f013}</span></div><div class="row" style="border-radius:2px;background:#050506;border-color:#1f232b"><span class="dot b"></span><span>train-eval</span><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div>' },
+      { id: 'soft_obsidian', label: 'Soft Obsidian — tonal elevated cards, rounder corners, subtle depth',
+        html: '<div class="row" style="border-radius:12px;background:#13161d;border-color:transparent"><b>lappy · 4</b><span class="spacer"></span><span style="color:var(--muted)">\u{f013}</span></div><div class="row" style="border-radius:12px;background:#171b24;border-color:transparent"><span class="dot b"></span><span>train-eval</span><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div>' },
+      { id: 'editorial_mono', label: 'Editorial Mono — frameless rows separated only by generous space & hairlines',
+        html: '<div style="padding:5px 2px;border-bottom:1px solid #22262e;display:flex;gap:7px;align-items:center"><span class="dot b"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div><div style="padding:5px 2px;border-bottom:1px solid #22262e;display:flex;gap:7px;align-items:center"><span class="dot w"></span><span>api-refactor</span><span class="spacer"></span><span style="color:var(--muted)">working</span></div>' }
+    ]
+  },
+  {
+    id: 'corner_radius', cat: 'Design System',
+    title: 'Corner radius language',
+    why: 'Consistent rounding makes the whole app feel intentionally designed.',
+    options: [
+      { id: 'sharp_2', label: 'Architectural (2–4px) — matches classic terminal precision',
+        html: '<div style="display:flex;gap:6px"><span class="chip" style="border-radius:2px">button</span><span class="chip" style="border-radius:4px">card</span><span class="chip" style="border-radius:2px">ESC</span></div>' },
+      { id: 'balanced_8', label: 'Balanced (8px cards, 6px buttons, pill chips)', rec: true,
+        html: '<div style="display:flex;gap:6px"><span class="chip" style="border-radius:6px">button</span><span class="chip" style="border-radius:8px">card</span><span class="chip pill">status</span></div>' },
+      { id: 'soft_14', label: 'Soft modern (14px cards, 10px buttons, pill bars)',
+        html: '<div style="display:flex;gap:6px"><span class="chip" style="border-radius:10px">button</span><span class="chip" style="border-radius:14px">card</span><span class="chip pill">ESC</span></div>' }
+    ]
+  },
+  {
+    id: 'accent_strategy', cat: 'Design System',
+    title: 'Accent color restraint',
+    why: 'Color should mean something — never just decorate.',
+    options: [
+      { id: 'mono_semantic', label: 'Monochrome chrome + color ONLY for agent status (blocked/done/working)', rec: true,
+        html: '<div class="row"><span class="dot b"></span><span>blocked</span><span class="dot d"></span><span>done</span><span class="dot w"></span><span>working</span><span class="spacer"></span><span class="chip" style="background:#f0f2f5;color:#050608;border-color:#f0f2f5">+ pc</span></div>' },
+      { id: 'single_brand', label: 'Subtle brand accent (sky/theme hue) on active tabs & primary actions',
+        html: '<div class="row"><span class="chip" style="border-color:var(--brand);color:var(--brand)">+ pc</span><span class="chip" style="border-color:var(--brand);color:var(--brand)">selected</span><span class="spacer"></span><span class="dot w"></span></div>' }
+    ]
+  },
+  {
+    id: 'surface_density', cat: 'Design System',
+    title: 'Breathing room & row padding',
+    why: 'Extra vertical air makes OLED dark apps feel calmer and far easier to tap.',
+    options: [
+      { id: 'airy_spacious', label: 'Spacious (14–16px vertical pad) — feels calm & luxurious', rec: true,
+        html: '<div class="row" style="padding:12px 10px"><span class="dot b"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div><div class="row" style="padding:12px 10px"><span class="dot w"></span><b>api-refactor</b><span class="spacer"></span><span style="color:var(--muted)">working</span></div>' },
+      { id: 'balanced_mid', label: 'Balanced (9–11px pad) — fits more rows without crowding',
+        html: '<div class="row" style="padding:7px 9px"><span class="dot b"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div><div class="row" style="padding:7px 9px"><span class="dot w"></span><b>api-refactor</b><span class="spacer"></span><span style="color:var(--muted)">working</span></div>' }
+    ]
+  },
+  {
+    id: 'ui_font_pairing', cat: 'Type & Status',
+    title: 'UI font pairing (Home & Settings vs Terminal)',
+    why: 'Mono everywhere feels pure hacker; pairing a crisp sans for chrome feels refined like Linear/Vercel.',
+    options: [
+      { id: 'mono_everywhere', label: 'Pure CaskaydiaMono Nerd Font everywhere (cohesive & iconic)', rec: true,
+        html: '<div class="row"><b>Settings · Appearance</b><span class="spacer"></span><span style="color:var(--muted)">Pi / Ink</span></div>' },
+      { id: 'sans_chrome_mono_term', label: 'Clean system sans for UI labels · mono strictly for terminal & titles',
+        html: '<div class="row" style="font-family:var(--sans)"><b>Settings · Appearance</b><span class="spacer"></span><span style="font-family:var(--font);color:var(--muted)">10.8pt</span></div>' }
+    ]
+  },
+  {
+    id: 'status_indicator', cat: 'Type & Status',
+    title: 'Agent status indicator style on rows',
+    why: 'Make "blocked" unmistakable at a glance in your peripheral vision.',
+    options: [
+      { id: 'left_bar', label: 'Crisp left edge bar (amber = blocked, green = done, blue = working)', rec: true,
+        html: '<div class="row" style="padding-left:4px"><span class="bar-mark"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--blocked)">blocked</span></div><div class="row" style="padding-left:4px"><span class="bar-mark" style="background:var(--working)"></span><span>api-refactor</span><span class="spacer"></span><span style="color:var(--muted)">working</span></div>' },
+      { id: 'solid_dot', label: 'Classic minimal status dot (current)',
+        html: '<div class="row"><span class="dot b"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--muted)">blocked</span></div>' },
+      { id: 'hollow_ring', label: 'Hollow ring for blocked · solid dot for working/done',
+        html: '<div class="row"><span class="ring-dot"></span><b>train-eval</b><span class="spacer"></span><span style="color:var(--blocked)">needs you</span></div>' }
+    ]
+  },
+  {
+    id: 'section_headers', cat: 'Type & Status',
+    title: 'Section header style',
+    why: 'Subtle hierarchy separates Sessions, PCs, and Settings groups effortlessly.',
+    options: [
+      { id: 'tracked_upper', label: 'Small uppercase tracked labels ("LAPPY · 4" in muted gray)', rec: true,
+        html: '<div style="font-size:9.5px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;padding-left:2px">lappy · 4</div><div class="row"><b>train-eval</b></div>' },
+      { id: 'bold_title', label: 'Bold lowercase heading ("lappy · 4") with breathing room',
+        html: '<div style="font-size:13px;font-weight:700;padding-left:2px">lappy · 4</div><div class="row"><b>train-eval</b></div>' }
+    ]
+  },
+  {
+    id: 'motion_style', cat: 'Motion & Feel',
+    title: 'Transition & motion feel',
+    why: 'Fast, crisp motion makes the app feel like a precision hardware instrument.',
+    options: [
+      { id: 'snappy_ios', label: 'Snappy ease-out (140ms slide for sheets, instant tab swap)', rec: true,
+        html: '<div class="row"><span>Sheets slide crisply · terminals swap with zero lag</span></div>' },
+      { id: 'instant_zero', label: 'Instant (zero animation — maximum speed & battery)',
+        html: '<div class="row"><span>0ms cuts everywhere (strict terminal ethos)</span></div>' },
+      { id: 'fluid_spring', label: 'Soft spring physics on sheets, swipes & pills',
+        html: '<div class="row"><span>Elastic settle on release</span></div>' }
+    ]
+  },
+  {
+    id: 'tap_feedback', cat: 'Motion & Feel',
+    title: 'Visual press feedback on rows & chips',
+    why: 'Confirms your thumb hit the target before SSH even replies.',
+    options: [
+      { id: 'surface_shift', label: 'Subtle surface brighten + hairline highlight on press', rec: true,
+        html: '<div class="row" style="background:#191d26;border-color:var(--border-hi)"><b>Pressed state</b><span class="spacer"></span><span style="color:var(--muted)">crisp</span></div>' },
+      { id: 'invert_flash', label: 'High-contrast invert flash (white bg / black ink) on key tap',
+        html: '<div class="row" style="background:#eef0f4;color:#050608;border-color:#eef0f4"><b>CTRL</b><span class="spacer"></span><span>tactile</span></div>' }
+    ]
+  },
+  {
+    id: 'quick_action_style', cat: 'Ergonomics',
+    title: 'Larger quick-action buttons style',
+    why: 'You asked for larger hit targets — pick how they look along the bottom of Terminal.',
+    options: [
+      { id: 'chunky_rounded_icon', label: 'Chunky 44×44 rounded icon buttons (spacious, easy thumb hit)', rec: true,
+        html: '<div style="display:flex;gap:7px"><span class="chip lg">\u{f00c}</span><span class="chip lg">\u{f00d}</span><span class="chip lg">\u{f0eb}</span><span class="chip lg">\u{f0c3}</span><span class="chip lg">\u{e725}</span><span class="chip lg">\u{f067}</span></div>' },
+      { id: 'borderless_flat', label: 'Flat borderless icon strip (visually quieter, same 44dp hit box)',
+        html: '<div style="display:flex;gap:7px"><span class="chip lg flat">\u{f00c}</span><span class="chip lg flat">\u{f00d}</span><span class="chip lg flat">\u{f0eb}</span><span class="chip lg flat">\u{f0c3}</span><span class="chip lg flat">\u{e725}</span><span class="chip lg flat">\u{f067}</span></div>' },
+      { id: 'icon_plus_tiny_label', label: 'Larger icon with tiny subtle caption below ("yes", "no", "test")',
+        html: '<div style="display:flex;gap:7px"><span class="chip" style="display:flex;flex-direction:column;align-items:center;padding:6px 10px"><span style="font-size:14px">\u{f00c}</span><span style="font-size:8px;color:var(--muted)">y</span></span><span class="chip" style="display:flex;flex-direction:column;align-items:center;padding:6px 10px"><span style="font-size:14px">\u{f00d}</span><span style="font-size:8px;color:var(--muted)">n</span></span><span class="chip" style="display:flex;flex-direction:column;align-items:center;padding:6px 10px"><span style="font-size:14px">\u{f0c3}</span><span style="font-size:8px;color:var(--muted)">test</span></span></div>' }
+    ]
+  },
+  {
+    id: 'bottom_sheet_style', cat: 'Ergonomics',
+    title: 'Bottom sheet chrome (context menu, +, tutorial)',
+    why: 'One cohesive sheet design ties every overlay together.',
+    options: [
+      { id: 'grabber_elevated', label: 'Rounded top sheet + subtle grabber bar + dim backdrop', rec: true,
+        html: '<div class="sheet-mock"><div class="grabber"></div><div class="row"><b>api-refactor</b></div><div style="display:flex;gap:5px;flex-wrap:wrap"><span class="chip">\u{f044} Rename</span><span class="chip">\u{f0e8} Nest</span><span class="chip">\u{f08d} Pin</span></div></div>' },
+      { id: 'flat_terminal_drawer', label: 'Sharp hairline drawer with pure black surface (zero dim)',
+        html: '<div style="border-top:1px solid var(--text);background:#000;padding:8px;display:flex;flex-direction:column;gap:5px"><div style="font-size:10px;color:var(--muted)">ACTION · api-refactor</div><div style="display:flex;gap:5px"><span class="chip" style="border-radius:2px">Rename</span><span class="chip" style="border-radius:2px">Nest</span><span class="chip" style="border-radius:2px">Pin</span></div></div>' }
+    ]
+  },
+  {
+    id: 'tutorial_style', cat: 'Onboarding & Calm',
+    title: 'Tutorial presentation (first run + replay in Settings)',
+    why: 'Teach key gestures clearly without nagging or cluttering the workspace.',
+    options: [
+      { id: 'three_card_sheet', label: '3-card swipeable welcome sheet (skip anytime + Settings replay)', rec: true,
+        html: '<div class="sheet-mock"><div class="grabber"></div><b>1/3 · Connect &amp; switch</b><span style="color:var(--muted)">Tap PC to connect · right rail switches pinned shells</span><div style="display:flex;gap:6px;margin-top:2px"><span class="chip">Skip</span><span class="chip" style="margin-left:auto;background:#eef0f4;color:#050608;border-color:#eef0f4">Next &rarr;</span></div></div>' },
+      { id: 'inline_cheatsheet', label: 'No popup on launch — just a calm "Gestures & help" card in Settings',
+        html: '<div class="row"><span>\u{f059} Gestures &amp; quick guide</span><span class="spacer"></span><span style="color:var(--muted)">&rarr;</span></div>' },
+      { id: 'contextual_one_time', label: 'Single subtle dismissible hint bar on first Terminal open only',
+        html: '<div class="row" style="background:#0c1118;border-color:var(--border-hi)"><span>Pinch zooms per session · swipe rail to switch</span><span class="spacer"></span><span style="color:var(--muted)">\u{f00d}</span></div>' }
+    ]
+  },
+  {
+    id: 'empty_state', cat: 'Onboarding & Calm',
+    title: 'Empty Home state (0 PCs saved yet)',
+    why: 'First impression matters — make it inviting, not blank or technical.',
+    options: [
+      { id: 'mascot_cta', label: 'ASCII Collie mark + 1 calm line + "+ add pc" primary button + import link', rec: true,
+        html: '<div style="text-align:center;padding:8px 0"><div style="white-space:pre;line-height:1.05;font-size:11px">=\\__)\n " "</div><div style="color:var(--muted);margin:6px 0">No PCs connected yet</div><span class="chip" style="background:#eef0f4;color:#050608;border-color:#eef0f4;padding:5px 12px">+ add pc</span></div>' },
+      { id: 'checklist_start', label: 'Minimal 2-step checklist (1. Add key or password · 2. Add PC)',
+        html: '<div class="row"><span>1. Add your PC</span><span class="spacer"></span><span class="chip">+ pc</span></div><div class="row" style="opacity:0.65"><span>2. Connect &amp; supervise Herdr</span></div>' }
+    ]
+  },
+  {
+    id: 'declutter_rule', cat: 'Onboarding & Calm',
+    title: 'Gesture decluttering rule',
+    why: 'Keep power available without forcing anyone to memorize 9 hidden gestures.',
+    options: [
+      { id: 'sheet_is_truth', label: 'Keep gestures minimal · put rare actions ONLY in long-press sheet', rec: true,
+        html: '<div class="row"><span>Swipes: close &amp; pin · Hold: everything else (Rename, Nest, Bubble)</span></div>' },
+      { id: 'keep_all_gestures', label: 'Keep every power gesture active (scrubber hold-reorder, drag-nest, etc.)',
+        html: '<div class="row"><span>All v17 shortcuts enabled + tutorial guide</span></div>' }
+    ]
+  }
+];
+
+const answers = {};
+STEPS.forEach(s => {
+  const rec = s.options.find(o => o.rec) || s.options[0];
+  answers[s.id] = rec.id;
+});
+let extraNote = '';
+let idx = 0;
+
+function summaryText() {
+  const lines = ['Collie v18 Design Language Decisions:'];
+  STEPS.forEach(s => {
+    const opt = s.options.find(o => o.id === answers[s.id]);
+    lines.push(`- [${s.cat}] ${s.title}: ${opt ? opt.label : answers[s.id]} [${answers[s.id]}]`);
+  });
+  if (extraNote.trim()) lines.push(`- Extra notes: ${extraNote.trim()}`);
+  return lines.join('\n');
+}
+
+function render() {
+  const catBar = document.getElementById('catBar');
+  const currentCat = idx < STEPS.length ? STEPS[idx].cat : '';
+  catBar.innerHTML = CATS.map(c => `<span class="cat-pill ${c === currentCat ? 'active' : ''}">${c}</span>`).join('');
+
+  const mount = document.getElementById('mount');
+  const pbar = document.getElementById('pbar');
+  pbar.style.width = `${Math.round((idx / STEPS.length) * 100)}%`;
+
+  if (idx >= STEPS.length) {
+    pbar.style.width = '100%';
+    mount.innerHTML = `
+      <div class="step-card">
+        <div class="step-meta"><span>Complete</span><span>${STEPS.length}/${STEPS.length}</span></div>
+        <div class="step-q">Your Collie v18 design language</div>
+        <div class="step-why">Tap Copy below and paste back into chat.</div>
+        <textarea id="outText" readonly></textarea>
+        <input class="note-input" id="noteInput" placeholder="Any app/reference you love the feel of? (optional)" value="${extraNote.replace(/"/g,'&quot;')}">
+        <button class="btn primary" id="copyBtn">\u{f0c5} Copy my answers</button>
+        <div class="copied" id="copiedMsg"></div>
+      </div>
+      <div class="nav">
+        <button class="btn" id="prevBtn">&larr; Back</button>
+        <button class="btn" id="restartBtn">Start over</button>
+      </div>`;
+    const out = document.getElementById('outText');
+    out.value = summaryText();
+    document.getElementById('noteInput').addEventListener('input', (e) => {
+      extraNote = e.target.value;
+      out.value = summaryText();
+    });
+    document.getElementById('copyBtn').onclick = () => {
+      const msg = document.getElementById('copiedMsg');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(out.value).then(() => {
+          msg.textContent = 'Copied! Paste into chat.';
+        }).catch(() => {
+          out.select(); document.execCommand('copy');
+          msg.textContent = 'Selected & copied!';
+        });
+      } else {
+        out.select();
+        try { document.execCommand('copy'); msg.textContent = 'Copied!'; }
+        catch { msg.textContent = 'Tap & hold box to copy.'; }
+      }
+    };
+    document.getElementById('prevBtn').onclick = () => { idx = STEPS.length - 1; render(); };
+    document.getElementById('restartBtn').onclick = () => { idx = 0; render(); };
+    return;
+  }
+
+  const s = STEPS[idx];
+  mount.innerHTML = `
+    <div class="step-card">
+      <div class="step-meta"><span>${s.cat} · ${idx + 1} of ${STEPS.length}</span><button class="skip-link" id="jumpEnd">Jump to summary</button></div>
+      <div class="step-q">${s.title}</div>
+      <div class="step-why">${s.why}</div>
+      <div class="options">
+        ${s.options.map(o => `
+          <button class="opt ${answers[s.id] === o.id ? 'selected' : ''}" data-oid="${o.id}">
+            <div class="opt-head">
+              <span class="radio"></span>
+              <span>${o.label}</span>
+              ${o.rec ? '<span class="badge">recommended</span>' : ''}
+            </div>
+            <div class="preview">${o.html}</div>
+          </button>`).join('')}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn" id="prevBtn" ${idx === 0 ? 'disabled' : ''}>&larr; Back</button>
+      <button class="btn primary" id="nextBtn">${idx === STEPS.length - 1 ? 'Review & Copy &rarr;' : 'Next &rarr;'}</button>
+    </div>`;
+  mount.querySelectorAll('.opt').forEach(btn => {
+    btn.onclick = () => { answers[s.id] = btn.dataset.oid; render(); };
+  });
+  document.getElementById('jumpEnd').onclick = () => { idx = STEPS.length; render(); };
+  document.getElementById('prevBtn').onclick = () => { if (idx > 0) { idx--; render(); } };
+  document.getElementById('nextBtn').onclick = () => { idx++; render(); };
+}
+render();
+</script>
+</body>
+</html>

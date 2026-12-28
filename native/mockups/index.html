@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Collie — UI Mockups</title>
+<style>
+  body {
+    margin: 0; padding: 24px 18px; background: #0b0d10; color: #e6edf3;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    max-width: 640px; margin-inline: auto;
+  }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { color: #8b949e; font-size: 14px; margin: 0 0 20px; line-height: 1.5; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  a.card {
+    display: block; padding: 14px 16px; border-radius: 12px;
+    background: #12161c; border: 1px solid rgba(255,255,255,0.09);
+    color: inherit; text-decoration: none;
+  }
+  a.card:hover { border-color: rgba(88,166,255,0.5); background: #171d26; }
+  .title { font-weight: 600; font-size: 15px; color: #93c5fd; }
+  .meta { font-size: 12.5px; color: #8b949e; margin-top: 4px; line-height: 1.45; }
+</style>
+</head>
+<body>
+  <h1>Collie — UI Mockups</h1>
+  <p>Interactive HTML prototypes for dialing in gestures, focused session switching, and Herdr supervision before implementing in Rust + Makepad.</p>
+  <div class="list">
+    <a class="card" href="./v27-name-space.html">
+      <div class="title">v27 · Give Names Room to Breathe (3 quick picks) ★ latest</div>
+      <div class="meta">Keep big 38–40px thumb targets without overshadowing session &amp; PC names: Terminal top bar overflow, Home PC card layout, and borderless ghost pin icons.</div>
+    </a>
+    <a class="card" href="./v26-touch-targets.html">
+      <div class="title">v26 · Button Minimum Sizes &amp; Touch Targets (6 picks) ★ latest</div>
+      <div class="meta">Compare Apple HIG 44pt / Material 48dp vs compact sizes for top bar icons, Home pin buttons, filter pills, PC card actions, Terminal quick actions, and the extra-keys dock.</div>
+    </a>
+    <a class="card" href="./v25-nerdfont-glyph.html">
+      <div class="title">v25 · Nerd Font-Style Border Collie Glyphs (4 minimal icons) ★ latest</div>
+      <div class="meta">Zero shading, pure crisp white on OLED black: side outline, side solid, sitting solid, and geometric front head — previewed live beside real CaskaydiaMono Nerd Font icons at 16/24/48px.</div>
+    </a>
+    <a class="card" href="./v24-showcase.html">
+      <div class="title">v24 · Classic 8-Bit Mascot Showcase (8 decisions) ★ latest</div>
+      <div class="meta">Uses your locked Classic 8-bit grayscale Border Collie across Home placement, empty state, 3-card welcome tutorial, connecting/reconnecting, blocked badge, launcher icon &amp; Bubble head, tap easter egg, and next build step.</div>
+    </a>
+    <a class="card" href="./v23-grayscale-coarseness.html">
+      <div class="title">v23 · Native Grayscale Coarseness (Nano Banana 4-Level Grid) ★ latest</div>
+      <div class="meta">Drawn natively by Nano Banana in pure grayscale on OLED black: Ultra-Coarse (~12×10), Classic 8-Bit (~16×14), Crisp Retro (~24×20), and Indie Detail (~32×26) with real 24/48/96px app size preview.</div>
+    </a>
+    <a class="card" href="./v22-tamagotchi-sheet.html">
+      <div class="title">v22 · Tamagotchi Border Collie (4 Angles from Nano Banana) ★ latest</div>
+      <div class="meta">Interactive 4-angle pixel sprite set: side standing, front sitting, 3/4 trotting, and curled sleeping — tap to pet or auto-cycle.</div>
+    </a>
+    <a class="card" href="./v21-collie-sprites.html">
+      <div class="title">v21 · Nano Banana Pixel Border Collie Gallery (24 / 32 / 48 / 64px) ★ latest</div>
+      <div class="meta">Iconic Border Collie profile generated with Nano Banana, cropped cleanly &amp; pixelated into OLED monochrome, 90s Tamagotchi LCD green, and amber alert variants.</div>
+    </a>
+    <a class="card" href="./v20-mascot-pixel.html">
+      <div class="title">v20 · Pixel-Art Mascot Variants (5 visual picks) ★ latest</div>
+      <div class="meta">Real crisp pixel-art Collie sprites rendered live: pixel vs ASCII, side-profile / two-tone / fluffy face / 8×7 glyph, monochrome vs status-tinted palette, 4-pose sheet (idle, trot, alert!, sleep), and app icon / bubble head.</div>
+    </a>
+    <a class="card" href="./v19-showcase.html">
+      <div class="title">v19 · Mascot &amp; Personality Showcase (8 decisions) ★ latest</div>
+      <div class="meta">ASCII Collie pose family, Home placement, tutorial guide, connecting/reconnecting stride, blocked alert cue, all-quiet resting pose, microcopy tone, and battery-friendly animation.</div>
+    </a>
+    <a class="card" href="./v18-showcase.html">
+      <div class="title">v18 · Design Language &amp; Feel Showcase (14 fresh decisions) ★ latest</div>
+      <div class="meta">Visual personality, corner radius, accent restraint, breathing room, font pairing, status indicators, motion feel, press feedback, larger quick-action buttons, bottom-sheet style, tutorial format, empty state, and gesture decluttering.</div>
+    </a>
+    <a class="card" href="./v17-showcase.html">
+      <div class="title">v17 · Extensive Showcase (14 decisions: Rename, Sub-sessions &amp; Scrubber) ★ latest</div>
+      <div class="meta">Deep dive into renaming Herdr sessions, nesting sub-sessions (drag-onto vs picker, tree vs flat, close behavior), Edge Scrubber drag-to-reorder &amp; HUD peek, pull-left to unpin, context menu, terminal touch, and multi-PC layout.</div>
+    </a>
+    <a class="card" href="./v16-showcase.html">
+      <div class="title">v16 · Design Showcase Round 4 ★ latest</div>
+      <div class="meta">Haptics, keep screen on, reconnecting indicator, scrollback search trigger, host-key mismatch safety, deleting a PC, "import json" placement, and build timing.</div>
+    </a>
+    <a class="card" href="./v15-showcase.html">
+      <div class="title">v15 · Design Showcase Round 3 ★ latest</div>
+      <div class="meta">Final polish: startup screen, right-swipe gesture, Home top bar, default theme palette, font size, cursor style, blocked-bulb motion, and auto-connect — then copy your answers.</div>
+    </a>
+    <a class="card" href="./v14-showcase.html">
+      <div class="title">v14 · Design Showcase Round 2 ★ latest</div>
+      <div class="meta">Fine-tune Home header line, extra-keys dock, quick replies bar, PC cards, smart filter hiding, edge scrubber placement, zoom controls, and notification behavior — then copy your answers.</div>
+    </a>
+    <a class="card" href="./v13-showcase.html">
+      <div class="title">v13 · Interactive Design Decision Showcase ★ pick &amp; copy</div>
+      <div class="meta">Step through 8 UX decisions with live Nerd Font previews (row density, + overlay, swipe close, confirmation style, settings icon, pin buttons, terminal chrome, tunnel reuse) and copy your answers back in one tap.</div>
+    </a>
+    <a class="card" href="./v12-ux-audit.html">
+      <div class="title">v12 · Collie Minimal &amp; Ergonomic (UX Audit) ★ latest</div>
+      <div class="meta">Simplified + launcher overlay (installed only, zero status noise) · live swipe-to-close red reveal · destructive bottom-sheet confirmation with Don't ask again &amp; Undo · 44/48dp hit targets · Settings gear icon · higher-contrast + pin · ↓ bottom scrollback pill.</div>
+    </a>
+    <a class="card" href="./v11-collie-final.html">
+      <div class="title">v11 · Collie Final Golden Spec ★ latest</div>
+      <div class="meta">Dynamic status bulb luminosity/cadence (scrubber + bubble heads + bubble) · Android notifications with inline Quick-Default actions &amp; Direct Reply · auto-tunneling localhost URLs · auto-hiding Needs Attention strip · offline frozen frame &amp; queued input · Left/Right edge scrubber · Add PC hop chain &amp; Test Connection.</div>
+    </a>
+    <a class="card" href="./v10-collie-nerdfont.html">
+      <div class="title">v10 · Collie — Nerd Font Icons + Dark/Light/System + Paired &amp; Custom Themes</div>
+      <div class="meta">Zero emojis — real bundled CaskaydiaMono Nerd Font icons across menus &amp; quick replies · =\__) / " " ASCII Collie mark · System/Dark/Light mode + paired Dark/Light theme families (Pi/Ink, Gruvbox, Catppuccin, Solarized, Tokyo Night) + Dark-only &amp; Custom palette picker!</div>
+    </a>
+    <a class="card" href="./v9-collie-minimal.html">
+      <div class="title">v9 · Collie Minimalist — ASCII Logo Options + 4 Minimal Aesthetics</div>
+      <div class="meta">Compare 3 ASCII Collie marks (Blaze / Shepherd / Wire) + 4 minimalist aesthetics (TUI/Pi OLED, Amber CRT, Swiss Dark, E-Ink Light) live across Terminal, Home, Key Vault, Tunnels &amp; Android Bubbles!</div>
+    </a>
+    <a class="card" href="./v8-collie.html">
+      <div class="title">v8 · Collie — Termux Touch Dynamics + Termux Extra Keys + y/n Quick Replies</div>
+      <div class="meta">✅ y &amp; ❌ n first in Emoji Quick Replies · full Termux 2-row Extra Keys grid (swipe-up popup keys, CTRL/ALT latch &amp; double-tap lock, swipe-left for Termux Text Input View) · Termux terminal touch dynamics (tap=keyboard/mouse, drag=scrollback, long-press=context menu, pinch=zoom).</div>
+    </a>
+    <a class="card" href="./v7-collie.html">
+      <div class="title">v7 · Collie — Emoji Quick Responses (💡 Explain + Custom Presets)</div>
+      <div class="meta">One-tap emoji quick responses (💡 Explain, 🧪 Tests, 🔍 Diff, 🛑 Wait, 🧹 Cleanup, + custom presets) in both Bubble and Terminal bars, with full create/edit/delete manager and instant-send vs draft toggle.</div>
+    </a>
+    <a class="card" href="./v6-collie.html">
+      <div class="title">v6 · Collie — Bubble 3-Dots Menu + Clickable PC &amp; Session Links</div>
+      <div class="meta">Tap PC name in Bubble (or Terminal) → opens that PC's sessions · tap Session name → opens that session full-screen in Collie · ⋮ 3-dots menu inside Bubble with links to PC, Full App, Tunnels, New Session, Draft &amp; Unpin.</div>
+    </a>
+    <a class="card" href="./v5-collie.html">
+      <div class="title">v5 · Collie — Edge Scrubber In-App + Native Android Bubbles Out-of-App</div>
+      <div class="meta">Shepherd-dog Collie logo in top-left = Home from every screen · default right-edge thumb scrubber in-app · native Android Bubbles (drag-to-bottom dismiss) out-of-app · reusable SSH Key Vault, Add PC &amp; Proxies, Tunnels.</div>
+    </a>
+    <a class="card" href="./v4-full-app.html">
+      <div class="title">v4 · Complete v0.1 UX (PCs + Reusable SSH Key Vault + Proxies + Tunnels + Bubbles)</div>
+      <div class="meta">Save SSH keys once &amp; reuse across all PCs (generate Ed25519 / import / default key), Add/Edit PC with Direct/Jump Host/SOCKS5 &amp; ~/.ssh/config paste + TOFU fingerprint check, auto-detected harnesses, Tunnels, and native Android Bubbles.</div>
+    </a>
+    <a class="card" href="./v3-android-bubbles.html">
+      <div class="title">v3 · Native Android Bubbles + Drag-to-Bottom Dismiss</div>
+      <div class="meta">Zero ✕ buttons! Drag the floating bubble (or any individual expanded bubble head) down to the magnetic bottom ⊗ dismiss target — exact Google Messages / Messenger / Codex Android Bubbles behavior, plus flyout notifications.</div>
+    </a>
+    <a class="card" href="./v2-bubble-and-tunnels.html">
+      <div class="title">v2 · Floating Bubbles (In-App + Android OS) + SSH Tunnels</div>
+      <div class="meta">Draggable edge-snapping bubble, stacked Android Bubbles overlay over Chrome (Messenger/Google Messages style), auto-detected SSH port forwarding &amp; preview with the agent bubble floating right on top.</div>
+    </a>
+    <a class="card" href="./ui-concepts.html">
+      <div class="title">v1 · UI Concept Playground (A / B / C / D)</div>
+      <div class="meta">Edge Scrubber · Floating Bubble · Minimal Top Strip · Hybrid + Prompt Drawer · Overview &amp; Harness Picker · Android Bubble simulation. Responsive full-screen on mobile.</div>
+    </a>
+  </div>
+</body>
+</html>
