@@ -902,9 +902,17 @@ script_mod! {
                                 flow: Overlay width: Fill height: Fill
                                 View{
                                     flow: Right width: Fill height: Fill
-                                    scrubber_left := EdgeScrubber{ visible: false }
+                                    scrubber_left_wrap := View{
+                                        visible: false
+                                        width: Fit height: Fill
+                                        scrubber_left := EdgeScrubber{}
+                                    }
                                     terminal := TerminalView{}
-                                    scrubber := EdgeScrubber{}
+                                    scrubber_wrap := View{
+                                        visible: false
+                                        width: Fit height: Fill
+                                        scrubber := EdgeScrubber{}
+                                    }
                                 }
                                 scroll_bottom_bar := View{
                                     visible: false
@@ -1419,9 +1427,12 @@ struct HostConnection {
     attached_herdr_panes: HashSet<String>,
     herdr_seen_first_snapshot: bool,
     herdr_initial_attached: bool,
-    manual_pins: BTreeMap<String, bool>,
     closed_session_ids: HashSet<String>,
     active_session_idx: usize,
+}
+
+fn scoped_pin_key(host_label: &str, session_id: &str) -> String {
+    format!("{}::{session_id}", host_label.trim().to_ascii_lowercase())
 }
 
 /// Merge a fresh Herdr snapshot into an existing host's session list while preserving
@@ -1446,8 +1457,13 @@ fn merge_herdr_snapshot(
         build_session_items(host_label, ssh_status, herdr_enabled, Some(snap));
     items.extend(extra_live);
     for item in &mut items {
-        if let Some(&pin_override) = manual_pins.get(&item.id) {
+        let scoped = scoped_pin_key(host_label, &item.id);
+        if let Some(&pin_override) = manual_pins
+            .get(&scoped)
+            .or_else(|| manual_pins.get(&item.id))
+        {
             item.pinned = pin_override;
+            item.herdr_pinned = pin_override;
         }
         if let Some(alias) = session_aliases.get(&item.id)
             && !alias.trim().is_empty()
@@ -1819,7 +1835,8 @@ impl MatchEvent for App {
             if let Some((orig_idx, mut item)) = self.undo_close.take() {
                 self.closed_session_ids.remove(&item.id);
                 if item.pinned {
-                    self.manual_pins.insert(item.id.clone(), true);
+                    let key = scoped_pin_key(self.active_host_label(), &item.id);
+                    self.manual_pins.insert(key, true);
                 } else {
                     item.pinned = false;
                 }
@@ -2092,7 +2109,8 @@ impl MatchEvent for App {
                     self.sessions[real_idx].pinned = true;
                     let sid = self.sessions[real_idx].id.clone();
                     let htid = self.sessions[real_idx].herdr_terminal_id.clone();
-                    self.manual_pins.insert(sid.clone(), true);
+                    let key = scoped_pin_key(self.active_host_label(), &sid);
+                    self.manual_pins.insert(key, true);
                     self.sync_active_herdr_pin(cx, htid, true);
                     self.persist_state(cx);
                     self.closed_session_ids.remove(&sid);
@@ -2786,7 +2804,8 @@ impl MatchEvent for App {
                         let sid = self.sessions[idx].id.clone();
                         let htid = self.sessions[idx].herdr_terminal_id.clone();
                         let val = self.sessions[idx].pinned;
-                        self.manual_pins.insert(sid, val);
+                        let key = scoped_pin_key(self.active_host_label(), &sid);
+                        self.manual_pins.insert(key, val);
                         self.sync_active_herdr_pin(cx, htid, val);
                         self.persist_state(cx);
                         self.sync_home_and_scrubber(cx);
@@ -3070,13 +3089,15 @@ impl MatchEvent for App {
                     let entries = self.all_pinned_entries();
                     if let Some((target_pc_idx, real_idx, _, _, _)) = entries.get(index).cloned() {
                         if target_pc_idx == self.connected_pc_idx {
+                            let host_label = self.active_host_label().to_owned();
                             if let Some(item) = self.sessions.get_mut(real_idx) {
                                 let sid = item.id.clone();
                                 let htid = item.herdr_terminal_id.clone();
                                 let title = item.title.clone();
                                 item.pinned = false;
                                 item.herdr_pinned = false;
-                                self.manual_pins.insert(sid.clone(), false);
+                                self.manual_pins
+                                    .insert(scoped_pin_key(&host_label, &sid), false);
                                 self.pinned_order.retain(|id| id != &sid);
                                 self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
                                 self.sync_active_herdr_pin(cx, htid, false);
@@ -3093,7 +3114,8 @@ impl MatchEvent for App {
                             let title = item.title.clone();
                             item.pinned = false;
                             item.herdr_pinned = false;
-                            conn.manual_pins.insert(sid.clone(), false);
+                            self.manual_pins
+                                .insert(scoped_pin_key(&conn.configured_host, &sid), false);
                             if let Some(tid) = htid {
                                 conn.session.set_herdr_pin(tid, false);
                             }
@@ -3866,7 +3888,6 @@ impl App {
             attached_herdr_panes: std::mem::take(&mut self.attached_herdr_panes),
             herdr_seen_first_snapshot: self.herdr_seen_first_snapshot,
             herdr_initial_attached: self.herdr_initial_attached,
-            manual_pins: std::mem::take(&mut self.manual_pins),
             closed_session_ids: std::mem::take(&mut self.closed_session_ids),
             active_session_idx: self.active_session_idx,
         };
@@ -3920,7 +3941,6 @@ impl App {
         self.attached_herdr_panes = conn.attached_herdr_panes;
         self.herdr_seen_first_snapshot = conn.herdr_seen_first_snapshot;
         self.herdr_initial_attached = conn.herdr_initial_attached;
-        self.manual_pins = conn.manual_pins;
         self.closed_session_ids = conn.closed_session_ids;
         self.active_session_idx = conn.active_session_idx;
         self.sync_home_and_scrubber(cx);
@@ -3975,7 +3995,7 @@ impl App {
                     conn.herdr_enabled,
                     conn.session.herdr_state(),
                     &conn.sessions,
-                    &conn.manual_pins,
+                    &self.manual_pins,
                     &conn.closed_session_ids,
                     &self.session_aliases,
                 );
@@ -4608,7 +4628,8 @@ impl App {
             let sid = self.sessions[idx].id.clone();
             let htid = self.sessions[idx].herdr_terminal_id.clone();
             let val = self.sessions[idx].pinned;
-            self.manual_pins.insert(sid, val);
+            let key = scoped_pin_key(self.active_host_label(), &sid);
+            self.manual_pins.insert(key, val);
             self.sync_active_herdr_pin(cx, htid, val);
             self.persist_state(cx);
             self.set_status(
@@ -4629,7 +4650,9 @@ impl App {
         self.active_session_idx = idx;
         self.sessions[idx].pinned = true;
         let sid = self.sessions[idx].id.clone();
-        self.manual_pins.insert(sid.clone(), true);
+        let key = scoped_pin_key(self.active_host_label(), &sid);
+        self.manual_pins.insert(key, true);
+        self.persist_state(cx);
         self.closed_session_ids.remove(&sid);
         self.harness_picker_open = false;
         self.activate_selected_shell(cx);
@@ -4659,7 +4682,8 @@ impl App {
         let was_active = idx == self.active_session_idx;
         let item = self.sessions.remove(idx);
         self.undo_close = Some((idx, item.clone()));
-        self.manual_pins.insert(item.id.clone(), false);
+        let key = scoped_pin_key(self.active_host_label(), &item.id);
+        self.manual_pins.insert(key, false);
         self.closed_session_ids.insert(item.id.clone());
         self.pinned_order.retain(|id| id != &item.id);
         // Promote any child sub-sessions to top-level when closing a parent.
@@ -5738,8 +5762,12 @@ impl App {
         let scrubber_w = self.ui.widget(cx, ids!(scrubber));
         let scrubber_left_w = self.ui.widget(cx, ids!(scrubber_left));
         let show_scrubber = !statuses.is_empty();
-        scrubber_w.set_visible(cx, show_scrubber && !self.left_handed);
-        scrubber_left_w.set_visible(cx, show_scrubber && self.left_handed);
+        self.ui
+            .view(cx, ids!(scrubber_wrap))
+            .set_visible(cx, show_scrubber && !self.left_handed);
+        self.ui
+            .view(cx, ids!(scrubber_left_wrap))
+            .set_visible(cx, show_scrubber && self.left_handed);
         if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
             scrubber.set_state(cx, statuses.clone(), labels.clone(), active_pinned, pal);
         }
