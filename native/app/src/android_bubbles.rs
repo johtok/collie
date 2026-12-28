@@ -25,11 +25,20 @@ fn ascii_glyph_5x7(ch: u8) -> [u8; 7] {
 }
 
 /// Generate a crisp 144x144 ARGB_8888 adaptive bitmap for the Collie Android Bubble icon.
-/// Places the status ring and Collie's `=\__)` / ` " "` mark strictly inside Android's
+/// Places the status ring and Collie's `collie_solid` silhouette strictly inside Android's
 /// 72/108dp circular adaptive-icon safe zone so One UI / Pixel Launcher never clips it.
 #[allow(dead_code)]
 pub fn render_collie_bubble_bitmap(ring_argb: i32) -> Vec<i32> {
     const SIZE: usize = BUBBLE_BITMAP_SIZE;
+    const COLLIE_SOLID_W: usize = 32;
+    const COLLIE_SOLID_H: usize = 25;
+    const COLLIE_SOLID_MASK: [u32; COLLIE_SOLID_H] = [
+        0x00000000, 0x00000090, 0x000001f0, 0x000001f0, 0x000001f8,
+        0x000003fc, 0x000007fe, 0x00000ffc, 0x003fffe0, 0x00ffffe0,
+        0x01ffffe0, 0x03ffffe0, 0x03ffffc0, 0x03ffffc0, 0x07ffff80,
+        0x07ffff00, 0x1ff8ff00, 0x3ff81f00, 0x7ff01f00, 0x03601e00,
+        0x03601e00, 0x03200f00, 0x03300f80, 0x01000600, 0x00000000,
+    ];
     let bg: i32 = 0xff080809u32 as i32;
     let fg: i32 = 0xfff0f2f5u32 as i32;
     let mut pixels = vec![bg; SIZE * SIZE];
@@ -48,31 +57,21 @@ pub fn render_collie_bubble_bitmap(ring_argb: i32) -> Vec<i32> {
         }
     }
 
-    // Render `=\__)` on line 1 and ` " "` on line 2 using 5x7 glyphs scaled 2x (10x14 each, 12px advance).
-    // 5 chars * 12 - 2 = 58px wide, 2 lines = 32px tall — centered nicely inside the 80px inner circle!
-    let lines: [&[u8]; 2] = [b"=\\__)", b" \" \""];
+    // Draw the crisp 32x25 collie_solid silhouette scaled 2x (64x50), centered in the safe zone.
     let scale = 2usize;
-    let char_adv = 6 * scale; // 12px
-    let line_h = 8 * scale; // 16px
-    let total_w = 5 * char_adv - scale; // 58px
-    let total_h = 2 * line_h - scale; // 30px
+    let total_w = COLLIE_SOLID_W * scale;
+    let total_h = COLLIE_SOLID_H * scale;
     let ox = (SIZE - total_w) / 2;
-    let oy = (SIZE - total_h) / 2 + 1;
-
-    for (li, line) in lines.iter().enumerate() {
-        for (ci, &ch) in line.iter().enumerate() {
-            let rows = ascii_glyph_5x7(ch);
-            for (gy, &bits) in rows.iter().enumerate() {
-                for gx in 0..5usize {
-                    if (bits >> (4 - gx)) & 1 != 0 {
-                        for dy in 0..scale {
-                            for dx in 0..scale {
-                                let px = ox + ci * char_adv + gx * scale + dx;
-                                let py = oy + li * line_h + gy * scale + dy;
-                                if px < SIZE && py < SIZE {
-                                    pixels[py * SIZE + px] = fg;
-                                }
-                            }
+    let oy = (SIZE - total_h) / 2;
+    for (gy, &row_bits) in COLLIE_SOLID_MASK.iter().enumerate() {
+        for gx in 0..COLLIE_SOLID_W {
+            if (row_bits >> (COLLIE_SOLID_W - 1 - gx)) & 1 != 0 {
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        let px = ox + gx * scale + dx;
+                        let py = oy + gy * scale + dy;
+                        if px < SIZE && py < SIZE {
+                            pixels[py * SIZE + px] = fg;
                         }
                     }
                 }

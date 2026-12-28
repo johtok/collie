@@ -86,9 +86,13 @@ public class CollieKeepAliveService extends Service {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
+        int iconId = getResources().getIdentifier("ic_stat_collie", "drawable", getPackageName());
+        if (iconId == 0) {
+            iconId = android.R.drawable.stat_notify_sync_noanim;
+        }
         b.setContentTitle("Collie SSH active")
             .setContentText("Keeping connections and tunnels alive")
-            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setSmallIcon(iconId)
             .setOngoing(true);
         if (pi != null) {
             b.setContentIntent(pi);

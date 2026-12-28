@@ -318,7 +318,13 @@ script_mod! {
             edit_btn := CollieBtn{
                 width: 38.0 height: 38.0
                 padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
-                draw_text.text_style: collie_font{font_size: 13.0}
+                draw_bg +: {
+                    color: #0000
+                    color_hover: #14171c
+                    color_down: #1f232b
+                    border_size: 0.0
+                }
+                draw_text.text_style: collie_font{font_size: 13.5}
                 text: "\u{f013}"
             }
             connect_btn := ColliePrimaryBtn{
@@ -4108,7 +4114,9 @@ impl App {
 
         self.ui.button(cx, ids!(btn_back)).set_visible(cx, show_back);
         self.ui.view(cx, ids!(ctx_dot)).set_visible(cx, is_term);
-        self.ui.button(cx, ids!(ctx_host)).set_visible(cx, is_term);
+        self.ui
+            .button(cx, ids!(ctx_host))
+            .set_visible(cx, is_term && self.saved_pcs.len() > 1);
         self.ui
             .button(cx, ids!(ctx_session_btn))
             .set_visible(cx, is_term);
@@ -4154,10 +4162,10 @@ impl App {
             .set_visible(cx, is_term && connected);
         self.ui
             .button(cx, ids!(btn_tunnels))
-            .set_visible(cx, is_term && connected);
+            .set_visible(cx, false);
         self.ui
             .button(cx, ids!(btn_bubble))
-            .set_visible(cx, is_term && connected);
+            .set_visible(cx, false);
         self.ui
             .button(cx, ids!(btn_themes))
             .set_visible(cx, is_home);
@@ -4170,7 +4178,7 @@ impl App {
             .set_visible(cx, is_home);
         self.ui
             .button(cx, ids!(btn_disconnect))
-            .set_visible(cx, is_term && connected);
+            .set_visible(cx, false);
 
         let title = self.ui.label(cx, ids!(ctx_title));
         match screen {
@@ -4757,13 +4765,10 @@ impl App {
                 let pin_btn = self.ui.button(cx, pin_id);
                 pin_btn.set_text(cx, nf::PIN);
                 let mut pin_w = self.ui.widget(cx, pin_id);
-                let (bg, fg, bc) = if item.pinned {
-                    (pal.accent, pal.accent_fg, pal.accent)
-                } else {
-                    (pal.surface, pal.muted, pal.border_hi)
-                };
+                let clear = vec4(0.0, 0.0, 0.0, 0.0);
+                let fg = if item.pinned { pal.text } else { pal.muted };
                 script_apply_eval!(cx, pin_w, {
-                    draw_bg +: { color: #(bg), border_color: #(bc) }
+                    draw_bg +: { color: #(clear), border_color: #(clear) }
                     draw_text +: { color: #(fg) }
                 });
             } else {
