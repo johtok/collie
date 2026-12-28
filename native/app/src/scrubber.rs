@@ -24,6 +24,33 @@ pub enum EdgeScrubberAction {
     End,
 }
 
+/// Build a compact 3-character uppercase label for an Edge Scrubber zone.
+/// Prefers alphanumeric chars from the session title, falling back to host prefix
+/// when the title is too short (e.g. `"1"` on `"proxmox"` -> `"PR1"`).
+pub fn short_scrubber_label(title: &str, host: &str) -> String {
+    let t_chars: Vec<char> = title
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    if t_chars.len() >= 3 {
+        return t_chars[..3].iter().collect();
+    }
+    let h_chars: Vec<char> = host
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    if t_chars.is_empty() {
+        return h_chars.into_iter().take(3).collect();
+    }
+    let mut out = Vec::with_capacity(3);
+    let need_host = 3 - t_chars.len();
+    out.extend(h_chars.into_iter().take(need_host));
+    out.extend(t_chars);
+    out.into_iter().take(3).collect()
+}
+
 #[derive(Script, ScriptHook, Widget)]
 pub struct EdgeScrubber {
     #[uid]
@@ -37,10 +64,14 @@ pub struct EdgeScrubber {
     #[redraw]
     #[live]
     draw_quad: DrawColor,
+    #[live]
+    draw_text: DrawText,
     #[rust]
     area: Area,
     #[rust]
     statuses: Vec<SessionStatus>,
+    #[rust]
+    labels: Vec<String>,
     #[rust]
     active_index: usize,
     #[rust]
@@ -66,10 +97,12 @@ impl EdgeScrubber {
         &mut self,
         cx: &mut Cx,
         statuses: Vec<SessionStatus>,
+        labels: Vec<String>,
         active_index: usize,
         palette: Palette,
     ) {
         self.statuses = statuses;
+        self.labels = labels;
         self.active_index = active_index;
         self.palette = Some(palette);
         self.draw_quad.redraw(cx);
@@ -111,10 +144,10 @@ impl Widget for EdgeScrubber {
         self.draw_quad.color = pal.term_bg;
         self.draw_quad.draw_abs(cx, rect);
 
-        let track_w = if self.scrubbing { 18.0 } else { 12.0 };
+        let track_w = if self.scrubbing { 26.0 } else { 24.0 };
         let pad_v = 10.0;
         let track_h = (rect.size.y - 2.0 * pad_v).max(24.0);
-        let track_x = rect.pos.x + (rect.size.x - track_w - 3.0).max(1.0);
+        let track_x = rect.pos.x + (rect.size.x - track_w - 2.0).max(1.0);
         let track_y = rect.pos.y + pad_v;
 
         // 1px hairline border frame
@@ -185,17 +218,31 @@ impl Widget for EdgeScrubber {
                 SessionStatus::Working => (5.0, pal.working),
                 SessionStatus::Idle => (4.0, vec4(pal.idle.x, pal.idle.y, pal.idle.z, 0.55)),
             };
+            let show_label = seg_h >= 24.0;
+            let bulb_y = if show_label {
+                sy + (seg_h - bulb_sz - 12.0) * 0.5
+            } else {
+                sy + (seg_h - bulb_sz) * 0.5
+            };
             self.draw_quad.color = bulb_color;
             self.draw_quad.draw_abs(
                 cx,
                 Rect {
-                    pos: dvec2(
-                        track_x + (track_w - bulb_sz) * 0.5,
-                        sy + (seg_h - bulb_sz) * 0.5,
-                    ),
+                    pos: dvec2(track_x + (track_w - bulb_sz) * 0.5, bulb_y),
                     size: dvec2(bulb_sz, bulb_sz),
                 },
             );
+            if show_label
+                && let Some(label) = self.labels.get(idx)
+                && !label.is_empty()
+            {
+                self.draw_text.color = if is_active { pal.text } else { pal.muted };
+                self.draw_text.draw_abs(
+                    cx,
+                    dvec2(track_x + 3.0, bulb_y + bulb_sz + 3.0),
+                    label,
+                );
+            }
         }
 
         cx.end_turtle_with_area(&mut self.area);
@@ -276,5 +323,19 @@ impl Widget for EdgeScrubber {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builds_compact_three_letter_scrubber_labels() {
+        assert_eq!(short_scrubber_label("collie", "lappy"), "COL");
+        assert_eq!(short_scrubber_label("ssh-shell", "proxmox"), "SSH");
+        assert_eq!(short_scrubber_label("1", "proxmox"), "PR1");
+        assert_eq!(short_scrubber_label("pi", "lappy"), "LPI");
+        assert_eq!(short_scrubber_label("", "router"), "ROU");
     }
 }

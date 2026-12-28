@@ -31,7 +31,7 @@ use collie_core::{
 };
 use ime::ImeBuffer;
 use joystick::{CursorJoystick, CursorJoystickAction};
-use scrubber::{EdgeScrubber, EdgeScrubberAction};
+use scrubber::{EdgeScrubber, EdgeScrubberAction, short_scrubber_label};
 use state::{
     HerdrSpaceItem, ModifierState, QuickReply, Screen, SessionItem,
     SessionStatus, build_session_items, default_quick_replies, nf,
@@ -401,8 +401,12 @@ script_mod! {
     }
 
     let EdgeScrubber = #(EdgeScrubber::register_widget(vm)){
-        width: 24.0 height: Fill
+        width: 30.0 height: Fill
         draw_quad: DrawColor{}
+        draw_text: DrawText{
+            color: #7b8089
+            text_style: collie_font{font_size: 7.5}
+        }
     }
 
     let CursorJoystick = #(CursorJoystick::register_widget(vm)){
@@ -5335,11 +5339,16 @@ impl App {
                 *pc_idx == self.connected_pc_idx && *i == self.active_session_idx
             })
             .unwrap_or(0);
-        let statuses: Vec<SessionStatus> = pinned_all.into_iter().map(|(_, _, st, _, _)| st).collect();
+        let statuses: Vec<SessionStatus> =
+            pinned_all.iter().map(|(_, _, st, _, _)| *st).collect();
+        let labels: Vec<String> = pinned_all
+            .iter()
+            .map(|(_, _, _, host, title)| short_scrubber_label(title, host))
+            .collect();
         let scrubber_w = self.ui.widget(cx, ids!(scrubber));
         scrubber_w.set_visible(cx, !statuses.is_empty());
         if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
-            scrubber.set_state(cx, statuses, active_pinned, pal);
+            scrubber.set_state(cx, statuses, labels, active_pinned, pal);
         }
         if let Some(mut joy) = self
             .ui
