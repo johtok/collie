@@ -152,7 +152,18 @@ pub fn set_keep_alive(_active: bool) {}
 
 #[cfg(target_os = "android")]
 pub fn set_keep_alive(active: bool) {
+    let _ = unsafe { android_impl::set_foreground_service(active) };
     let _ = unsafe { android_impl::set_wake_lock(active) };
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn open_battery_settings() -> Result<(), String> {
+    Err("desktop".into())
+}
+
+#[cfg(target_os = "android")]
+pub fn open_battery_settings() -> Result<(), String> {
+    unsafe { android_impl::open_battery_settings() }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -1633,6 +1644,115 @@ mod android_impl {
                     acquire,
                     &[jni::jvalue { j: timeout_ms }],
                     "WakeLock.acquire",
+                )?;
+                Ok(())
+            })
+        }
+    }
+
+    pub unsafe fn set_foreground_service(active: bool) -> Result<(), String> {
+        unsafe {
+            with_jni_env(|env, activity| {
+                let fns = &**env;
+                let act_cls = (fns.GetObjectClass.ok_or("missing GetObjectClass")?)(env, activity);
+                check_exc(env, "GetObjectClass(activity)")?;
+                let svc_cls = find_class(env, "dev/makepad/android/CollieKeepAliveService")?;
+                let intent_cls = find_class(env, "android/content/Intent")?;
+                let intent_ctor = get_mid(
+                    env,
+                    intent_cls,
+                    "<init>",
+                    "(Landroid/content/Context;Ljava/lang/Class;)V",
+                )?;
+                let intent = new_obj(
+                    env,
+                    intent_cls,
+                    intent_ctor,
+                    &[j_obj(activity), j_obj(svc_cls)],
+                    "new Intent(CollieKeepAliveService)",
+                )?;
+                if active {
+                    let ver_cls = find_class(env, "android/os/Build$VERSION")?;
+                    let sdk_fid = {
+                        let cn = CString::new("SDK_INT").unwrap();
+                        let cs = CString::new("I").unwrap();
+                        (fns.GetStaticFieldID.ok_or("missing GetStaticFieldID")?)(
+                            env,
+                            ver_cls,
+                            cn.as_ptr(),
+                            cs.as_ptr(),
+                        )
+                    };
+                    check_exc(env, "SDK_INT")?;
+                    let sdk = (fns.GetStaticIntField.ok_or("missing GetStaticIntField")?)(
+                        env, ver_cls, sdk_fid,
+                    );
+                    let method_name = if sdk >= 26 {
+                        "startForegroundService"
+                    } else {
+                        "startService"
+                    };
+                    let start_mid = get_mid(
+                        env,
+                        act_cls,
+                        method_name,
+                        "(Landroid/content/Intent;)Landroid/content/ComponentName;",
+                    )?;
+                    let _ = call_obj(env, activity, start_mid, &[j_obj(intent)], method_name);
+                } else {
+                    let stop_mid = get_mid(
+                        env,
+                        act_cls,
+                        "stopService",
+                        "(Landroid/content/Intent;)Z",
+                    )?;
+                    let mut args = [j_obj(intent)];
+                    if let Some(call_b) = fns.CallBooleanMethodA {
+                        let _ = call_b(env, activity, stop_mid, args.as_mut_ptr());
+                    }
+                    check_exc(env, "stopService")?;
+                }
+                Ok(())
+            })
+        }
+    }
+
+    pub unsafe fn open_battery_settings() -> Result<(), String> {
+        unsafe {
+            with_jni_env(|env, activity| {
+                let fns = &**env;
+                let act_cls = (fns.GetObjectClass.ok_or("missing GetObjectClass")?)(env, activity);
+                check_exc(env, "GetObjectClass(activity)")?;
+                let intent_cls = find_class(env, "android/content/Intent")?;
+                let intent_ctor = get_mid(env, intent_cls, "<init>", "(Ljava/lang/String;)V")?;
+                // Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                let action = jstr(env, "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS")?;
+                let intent = new_obj(
+                    env,
+                    intent_cls,
+                    intent_ctor,
+                    &[j_obj(action)],
+                    "new Intent(IGNORE_BATTERY_OPTIMIZATION_SETTINGS)",
+                )?;
+                let add_flags = get_mid(
+                    env,
+                    intent_cls,
+                    "addFlags",
+                    "(I)Landroid/content/Intent;",
+                )?;
+                let _ = call_obj(env, intent, add_flags, &[j_int(0x1000_0000)], "Intent.addFlags");
+                let start_activity = get_mid(
+                    env,
+                    act_cls,
+                    "startActivity",
+                    "(Landroid/content/Intent;)V",
+                )?;
+                call_void(
+                    env,
+                    activity,
+                    start_activity,
+                    &[j_obj(intent)],
+                    "Activity.startActivity(battery)",
                 )?;
                 Ok(())
             })

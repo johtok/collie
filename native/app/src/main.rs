@@ -1148,9 +1148,13 @@ script_mod! {
                                 settings_confirm_close_toggle := CollieToggle{
                                     text: "\u{f205}  Confirm before closing sessions"
                                 }
+                                battery_opt_btn := CollieBtn{
+                                    width: Fill
+                                    text: "\u{f240}  Battery settings (Unrestricted)"
+                                }
                                 CollieMuted{
                                     width: Fill
-                                    text: "Swipe left on any session row on Home to close it."
+                                    text: "Swipe left on any session row on Home to close it. Unrestricted battery helps keep background SSH & tunnels active."
                                 }
                             }
                         }
@@ -2309,6 +2313,16 @@ impl MatchEvent for App {
             self.confirm_close_session = !self.confirm_close_session;
             self.persist_state(cx);
             self.sync_settings_toggles(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(battery_opt_btn)).clicked(actions) {
+            match android_bubbles::open_battery_settings() {
+                Ok(()) => self.set_status(cx, Some("Opening battery settings…")),
+                Err(_) => self.set_status(
+                    cx,
+                    Some("Battery optimization settings are only available on Android."),
+                ),
+            }
             return;
         }
 
