@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "core", "terminal"]
+members = ["app", "core", "ssh", "terminal"]
 
 [workspace.package]
 edition = "2024"
