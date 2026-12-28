@@ -556,6 +556,12 @@ script_mod! {
                                         width: Fill
                                         text: "\u{f0e8} active windows & spaces"
                                     }
+                                    harness_bubble_btn := CollieBtn{
+                                        width: 38.0 height: 38.0
+                                        padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                                        draw_text.text_style: collie_font{font_size: 13.0}
+                                        text: "\u{f075}"
+                                    }
                                     harness_cancel := CollieBtn{
                                         width: 38.0 height: 38.0
                                         padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
@@ -1663,7 +1669,11 @@ impl MatchEvent for App {
             self.set_status(cx, Some("Checking / recovering SSH connection…"));
             return;
         }
-        if self.ui.button(cx, ids!(btn_bubble)).clicked(actions) {
+        if self.ui.button(cx, ids!(btn_bubble)).clicked(actions)
+            || self.ui.button(cx, ids!(harness_bubble_btn)).clicked(actions)
+        {
+            self.harness_picker_open = false;
+            self.sync_harness_picker(cx);
             self.trigger_android_bubble(cx);
             return;
         }
@@ -3571,6 +3581,7 @@ impl App {
             ids!(ctx_host),
             ids!(pc_tunnels_btn),
             ids!(pc_new_session_btn),
+            ids!(harness_bubble_btn),
             ids!(harness_cancel),
             ids!(tunnel_refresh_btn),
             ids!(tun_0.close_btn),
