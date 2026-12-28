@@ -5060,7 +5060,8 @@ impl App {
     }
 
     fn home_filtered_session_indices(&self) -> Vec<usize> {
-        self.sessions
+        let filtered: Vec<usize> = self
+            .sessions
             .iter()
             .enumerate()
             .filter_map(|(idx, s)| {
@@ -5072,7 +5073,13 @@ impl App {
                     Some(idx)
                 }
             })
-            .collect()
+            .collect();
+        // Never hide all sessions behind a stale pin/space filter.
+        if filtered.is_empty() && !self.sessions.is_empty() {
+            (0..self.sessions.len()).collect()
+        } else {
+            filtered
+        }
     }
 
     fn browser_filtered_session_indices(&self) -> Vec<usize> {

@@ -181,11 +181,16 @@ impl HostRuntime {
             while let Some(msg) = channel.wait().await {
                 match msg {
                     ChannelMsg::Data { data } if data.contains(&b'\n') => {
-                        if last_notify.elapsed() >= Duration::from_millis(120) {
+                        if last_notify.elapsed() >= Duration::from_millis(180) {
                             last_notify = tokio::time::Instant::now();
                             sink.event(HostRuntimeEvent::HostStateChanged {
                                 runtime_id: runtime_id.clone(),
-                                state: HostStateSnapshot::default(),
+                                state: HostStateSnapshot {
+                                    revision: 0,
+                                    freshness: HostFreshness::Fresh,
+                                    error: None,
+                                    snapshot: None,
+                                },
                             });
                         }
                     }
@@ -239,9 +244,13 @@ impl HostRuntime {
 
     pub async fn refresh_herdr_state(&self, session: &SharedSession) -> Result<(), HostRuntimeError> {
         let out = exec_command(session, herdr::HERDR_LS_CMD, Duration::from_secs(6)).await;
-        let rev = {
+        let (rev, had_fresh) = {
             let st = self.state.lock().unwrap();
-            st.revision + 1
+            (
+                st.revision + 1,
+                st.freshness == HostFreshness::Fresh
+                    && st.snapshot.as_ref().is_some_and(|s| !s.panes.is_empty()),
+            )
         };
         let next = match out {
             Ok(bytes) => {
@@ -260,6 +269,10 @@ impl HostRuntime {
                             error: None,
                             snapshot: Some(snapshot),
                         },
+                        Err(_) if had_fresh => {
+                            // Keep the previous valid snapshot across transient empty replies.
+                            return Ok(());
+                        }
                         Err(_) => HostStateSnapshot {
                             revision: rev,
                             freshness: HostFreshness::Unavailable,
