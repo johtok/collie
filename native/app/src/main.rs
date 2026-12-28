@@ -167,15 +167,15 @@ script_mod! {
     }
 
     let CollieQuickChip = CollieBtn{
-        width: 42.0 height: 40.0
+        width: 35.0 height: 34.0
         padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
         draw_bg +: {
             color: #080809
             border_color: #1e2024
-            border_radius: 7.0
+            border_radius: 6.0
         }
         draw_text +: {
-            text_style: collie_font{font_size: 15.0}
+            text_style: collie_font{font_size: 13.0}
         }
     }
 
@@ -196,7 +196,7 @@ script_mod! {
     }
 
     let CollieEkKey = CollieBtn{
-        width: Fill height: 36.0
+        width: Fill height: 32.0
         align: Align{x: 0.5 y: 0.5}
         padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
         draw_bg +: {
@@ -204,12 +204,12 @@ script_mod! {
             color_hover: #111214
             color_down: #1b1d21
             border_size: 1.0
-            border_radius: 6.0
+            border_radius: 5.0
             border_color: #1e2024
         }
         draw_text +: {
             color: #e6e8ec
-            text_style: collie_font{font_size: 10.0}
+            text_style: collie_font{font_size: 9.5}
         }
     }
 
@@ -828,10 +828,10 @@ script_mod! {
 
                             // Nerd Font Quick Replies bar (larger touch targets for icon-only chips)
                             quick_bar := ScrollXView{
-                                width: Fill height: 48.0
+                                width: Fill height: 42.0
                                 flow: Right align: Align{y: 0.5}
-                                padding: Inset{top: 4 bottom: 4 left: 6 right: 6}
-                                spacing: 7
+                                padding: Inset{top: 4 bottom: 4 left: 5 right: 5}
+                                spacing: 4
                                 qr_0 := CollieQuickChip{ text: "\u{f00c} y" }
                                 qr_1 := CollieQuickChip{ text: "\u{f00d} n" }
                                 qr_2 := CollieQuickChip{ text: "\u{f0eb} explain" }
@@ -839,6 +839,7 @@ script_mod! {
                                 qr_4 := CollieQuickChip{ text: "\u{e725} diff" }
                                 qr_5 := CollieQuickChip{ text: "\u{f04c} wait" }
                                 qr_6 := CollieQuickChip{ text: "\u{f1f8} clean" }
+                                ek_img_btn := CollieQuickChip{ text: "\u{f03e}" }
                                 qr_add := CollieQuickChip{ text: "\u{f067}" }
                             }
 
@@ -848,8 +849,8 @@ script_mod! {
                             termux_keys_panel := View{
                                 width: Fill height: Fit
                                 flow: Down
-                                padding: Inset{top: 3 bottom: 3 left: 3 right: 3}
-                                spacing: 3
+                                padding: Inset{top: 2 bottom: 2 left: 3 right: 3}
+                                spacing: 2
                                 View{
                                     flow: Right width: Fill height: Fit spacing: 2
                                     ek_esc := CollieEkKey{ text: "ESC" }
@@ -892,7 +893,6 @@ script_mod! {
                                         ek_rbrack := CollieEkKey{ text: "]" }
                                         ek_lbrace := CollieEkKey{ text: "{" }
                                         ek_rbrace := CollieEkKey{ text: "}" }
-                                        ek_img_btn := CollieEkKey{ text: "\u{f03e}" }
                                         zoom_out_btn := CollieEkKey{ visible: false text: "\u{f010}" }
                                         zoom_in_btn := CollieEkKey{ visible: false text: "\u{f00e}" }
                                     }
