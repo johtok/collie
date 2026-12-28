@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/whip-cyborg-hand-concept.svg" alt="Whip app icon" width="128">
+  <img src="assets/collie-icon-1024.png" alt="Collie icon" width="128">
 </p>
 
-<h1 align="center">Whip</h1>
+<h1 align="center">Collie</h1>
 
 <p align="center">
   <strong>Open-source SSH for Android, iPhone, and iPad. Run your Herdr workflow from your phone or tablet.</strong><br>
