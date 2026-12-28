@@ -2645,24 +2645,22 @@ impl MatchEvent for App {
                     pct_start,
                     pct_end,
                 } => {
-                    let pinned_indices: Vec<usize> = self
-                        .sessions
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, s)| s.pinned.then_some(i))
-                        .collect();
-                    if let Some(&real_idx) = pinned_indices.get(index) {
-                        self.active_session_idx = real_idx;
-                        self.activate_selected_shell(cx);
-                        let item = &self.sessions[real_idx];
+                    let entries = self.all_pinned_entries();
+                    if let Some((target_pc_idx, real_idx, status, host_label, title)) =
+                        entries.get(index).cloned()
+                    {
+                        if target_pc_idx != self.connected_pc_idx
+                            && let Some(pc_idx) = target_pc_idx
+                        {
+                            self.restore_parked_host(cx, pc_idx);
+                        }
+                        if real_idx < self.sessions.len() {
+                            self.active_session_idx = real_idx;
+                            self.activate_selected_shell(cx);
+                        }
                         self.ui.label(cx, ids!(scrub_hud_title)).set_text(
                             cx,
-                            &format!(
-                                "{} · {} · {}",
-                                item.host_label,
-                                item.title,
-                                item.status.label()
-                            ),
+                            &format!("{host_label} · {title} · {}", status.label()),
                         );
                         self.ui
                             .label(cx, ids!(scrub_hud_pct))
@@ -2710,22 +2708,34 @@ impl MatchEvent for App {
                     }
                 }
                 EdgeScrubberAction::Unpin { index } => {
-                    let pinned_indices: Vec<usize> = self
-                        .sessions
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, s)| s.pinned.then_some(i))
-                        .collect();
-                    if let Some(&real_idx) = pinned_indices.get(index) {
-                        let sid = self.sessions[real_idx].id.clone();
-                        let title = self.sessions[real_idx].title.clone();
-                        self.sessions[real_idx].pinned = false;
-                        self.manual_pins.insert(sid.clone(), false);
-                        self.pinned_order.retain(|id| id != &sid);
-                        self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
-                        self.sync_home_and_scrubber(cx);
-                        self.sync_top_bar(cx);
-                        self.persist_state(cx);
+                    let entries = self.all_pinned_entries();
+                    if let Some((target_pc_idx, real_idx, _, _, _)) = entries.get(index).cloned() {
+                        if target_pc_idx == self.connected_pc_idx {
+                            if let Some(item) = self.sessions.get_mut(real_idx) {
+                                let sid = item.id.clone();
+                                let title = item.title.clone();
+                                item.pinned = false;
+                                self.manual_pins.insert(sid.clone(), false);
+                                self.pinned_order.retain(|id| id != &sid);
+                                self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
+                            }
+                            self.sync_home_and_scrubber(cx);
+                            self.sync_top_bar(cx);
+                            self.persist_state(cx);
+                        } else if let Some(pc_idx) = target_pc_idx
+                            && let Some(conn) = self.parked_hosts.get_mut(&pc_idx)
+                            && let Some(item) = conn.sessions.get_mut(real_idx)
+                        {
+                            let sid = item.id.clone();
+                            let title = item.title.clone();
+                            item.pinned = false;
+                            conn.manual_pins.insert(sid.clone(), false);
+                            self.pinned_order.retain(|id| id != &sid);
+                            self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
+                            self.sync_home_and_scrubber(cx);
+                            self.sync_top_bar(cx);
+                            self.persist_state(cx);
+                        }
                     }
                 }
                 EdgeScrubberAction::End => {
@@ -4721,6 +4731,46 @@ impl App {
         }
     }
 
+    fn all_pinned_entries(&self) -> Vec<(Option<usize>, usize, SessionStatus, String, String)> {
+        let mut by_host: BTreeMap<Option<usize>, Vec<(usize, SessionStatus, String, String)>> =
+            BTreeMap::new();
+        if self.connected_pc_idx.is_some() || !self.sessions.is_empty() {
+            let active_list: Vec<_> = self
+                .sessions
+                .iter()
+                .enumerate()
+                .filter_map(|(i, s)| {
+                    s.pinned
+                        .then_some((i, s.status, s.host_label.clone(), s.title.clone()))
+                })
+                .collect();
+            if !active_list.is_empty() {
+                by_host.insert(self.connected_pc_idx, active_list);
+            }
+        }
+        for (&pc_idx, conn) in &self.parked_hosts {
+            let parked_list: Vec<_> = conn
+                .sessions
+                .iter()
+                .enumerate()
+                .filter_map(|(i, s)| {
+                    s.pinned
+                        .then_some((i, s.status, s.host_label.clone(), s.title.clone()))
+                })
+                .collect();
+            if !parked_list.is_empty() {
+                by_host.insert(Some(pc_idx), parked_list);
+            }
+        }
+        let mut out = Vec::new();
+        for (pc_idx, items) in by_host {
+            for (sess_idx, status, host, title) in items {
+                out.push((pc_idx, sess_idx, status, host, title));
+            }
+        }
+        out
+    }
+
     fn sync_home_and_scrubber(&mut self, cx: &mut Cx) {
         let pal = self.current_palette();
         let has_pcs = !self.saved_pcs.is_empty();
@@ -5066,18 +5116,15 @@ impl App {
             }
         }
 
-        // Update EdgeScrubber state
-        let pinned: Vec<(usize, SessionStatus)> = self
-            .sessions
+        // Update EdgeScrubber state with pinned sessions from ALL live hosts (active + parked).
+        let pinned_all = self.all_pinned_entries();
+        let active_pinned = pinned_all
             .iter()
-            .enumerate()
-            .filter_map(|(i, s)| s.pinned.then_some((i, s.status)))
-            .collect();
-        let active_pinned = pinned
-            .iter()
-            .position(|(i, _)| *i == self.active_session_idx)
+            .position(|(pc_idx, i, _, _, _)| {
+                *pc_idx == self.connected_pc_idx && *i == self.active_session_idx
+            })
             .unwrap_or(0);
-        let statuses: Vec<SessionStatus> = pinned.into_iter().map(|(_, st)| st).collect();
+        let statuses: Vec<SessionStatus> = pinned_all.into_iter().map(|(_, _, st, _, _)| st).collect();
         let scrubber_w = self.ui.widget(cx, ids!(scrubber));
         scrubber_w.set_visible(cx, !statuses.is_empty());
         if let Some(mut scrubber) = scrubber_w.borrow_mut::<EdgeScrubber>() {
