@@ -23,3 +23,10 @@ debug = "line-tables-only"
 
 [profile.dev.package.collie-terminal]
 debug = "line-tables-only"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

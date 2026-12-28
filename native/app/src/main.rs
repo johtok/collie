@@ -1309,6 +1309,10 @@ struct VaultKey {
 type KeyGenSlot = Arc<Mutex<Option<Result<VaultKey, &'static str>>>>;
 type ImageUploadSlot = Arc<Mutex<Option<Result<String, String>>>>;
 type HerdrSpawnSlot = Arc<Mutex<Option<(HarnessInfo, String, Result<String, String>)>>>;
+type PinnedEntry = (Option<usize>, usize, SessionStatus, String, String);
+type IdPath = &'static [LiveId];
+type PcCardIds = (IdPath, IdPath, IdPath, IdPath, IdPath, IdPath, IdPath, IdPath);
+type SessionRowIds = (IdPath, IdPath, IdPath, IdPath, IdPath);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ClipboardPurpose {
@@ -1554,11 +1558,10 @@ impl AppMain for App {
         }
         if let Event::BackPressed { handled } = event
             && !handled.get()
+            && self.handle_back_pressed(cx)
         {
-            if self.handle_back_pressed(cx) {
-                handled.set(true);
-                return;
-            }
+            handled.set(true);
+            return;
         }
         self.match_event(cx, event);
         self.ui.handle_event(cx, event, &mut Scope::empty());
@@ -4941,17 +4944,21 @@ impl App {
         self.set_status(cx, Some(&format!("Disconnected {name}")));
     }
 
-    fn all_pinned_entries(&self) -> Vec<(Option<usize>, usize, SessionStatus, String, String)> {
-        let mut by_host: BTreeMap<Option<usize>, Vec<(usize, SessionStatus, String, String)>> =
-            BTreeMap::new();
+    fn all_pinned_entries(&self) -> Vec<PinnedEntry> {
+        let mut by_host: BTreeMap<Option<usize>, Vec<PinnedEntry>> = BTreeMap::new();
         if self.connected_pc_idx.is_some() || !self.sessions.is_empty() {
-            let active_list: Vec<_> = self
+            let active_list: Vec<PinnedEntry> = self
                 .sessions
                 .iter()
                 .enumerate()
                 .filter_map(|(i, s)| {
-                    s.pinned
-                        .then_some((i, s.status, s.host_label.clone(), s.title.clone()))
+                    s.pinned.then_some((
+                        self.connected_pc_idx,
+                        i,
+                        s.status,
+                        s.host_label.clone(),
+                        s.title.clone(),
+                    ))
                 })
                 .collect();
             if !active_list.is_empty() {
@@ -4959,26 +4966,25 @@ impl App {
             }
         }
         for (&pc_idx, conn) in &self.parked_hosts {
-            let parked_list: Vec<_> = conn
+            let parked_list: Vec<PinnedEntry> = conn
                 .sessions
                 .iter()
                 .enumerate()
                 .filter_map(|(i, s)| {
-                    s.pinned
-                        .then_some((i, s.status, s.host_label.clone(), s.title.clone()))
+                    s.pinned.then_some((
+                        Some(pc_idx),
+                        i,
+                        s.status,
+                        s.host_label.clone(),
+                        s.title.clone(),
+                    ))
                 })
                 .collect();
             if !parked_list.is_empty() {
                 by_host.insert(Some(pc_idx), parked_list);
             }
         }
-        let mut out = Vec::new();
-        for (pc_idx, items) in by_host {
-            for (sess_idx, status, host, title) in items {
-                out.push((pc_idx, sess_idx, status, host, title));
-            }
-        }
-        out
+        by_host.into_values().flatten().collect()
     }
 
     fn sync_home_and_scrubber(&mut self, cx: &mut Cx) {
@@ -5081,16 +5087,7 @@ impl App {
         }
 
         // Stacked saved PC cards (all saved PCs visible at once)
-        let pc_cards: [(
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-            &[LiveId],
-        ); 6] = [
+        let pc_cards: [PcCardIds; 6] = [
             (
                 ids!(pc_0),
                 ids!(pc_0.head),
@@ -5284,7 +5281,7 @@ impl App {
             }
         }
 
-        let rows: [(&[LiveId], &[LiveId], &[LiveId], &[LiveId], &[LiveId]); 10] = [
+        let rows: [SessionRowIds; 10] = [
             (
                 ids!(sess_0),
                 ids!(sess_0.inner.dot),

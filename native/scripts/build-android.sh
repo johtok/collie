@@ -6,6 +6,11 @@ cd -- "$(dirname -- "$0")/.."
 # Its generated wrapper workspace does not inherit Makepad's .cargo config.
 export RUSTC_WRAPPER="$PWD/scripts/makepad-android-rustc.sh"
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+export CARGO_PROFILE_RELEASE_OPT_LEVEL="${CARGO_PROFILE_RELEASE_OPT_LEVEL:-z}"
+export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-thin}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-1}"
+export CARGO_PROFILE_RELEASE_STRIP="${CARGO_PROFILE_RELEASE_STRIP:-symbols}"
+export CARGO_PROFILE_RELEASE_PANIC="${CARGO_PROFILE_RELEASE_PANIC:-abort}"
 export MAKEPAD_REAL_CMAKE="${CMAKE:-cmake}"
 export CMAKE="$PWD/scripts/makepad-android-cmake.sh"
 

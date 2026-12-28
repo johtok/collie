@@ -289,19 +289,19 @@ impl Widget for EdgeScrubber {
                 let rect = self.area.rect(cx);
                 if rect.size.y > 1.0 && !self.statuses.is_empty() {
                     let rel_y = (e.abs.y - rect.pos.y) / rect.size.y;
-                    if let Some((index, _, _)) = scrubber_zone(rel_y, self.statuses.len()) {
-                        if self.reorder_mode {
-                            if index != self.drag_start_idx {
-                                let from = self.drag_start_idx;
-                                self.drag_start_idx = index;
-                                self.active_index = index;
-                                cx.widget_action(
-                                    self.widget_uid(),
-                                    EdgeScrubberAction::Reorder { from, to: index },
-                                );
-                            }
-                            return;
+                    if let Some((index, _, _)) = scrubber_zone(rel_y, self.statuses.len())
+                        && self.reorder_mode
+                    {
+                        if index != self.drag_start_idx {
+                            let from = self.drag_start_idx;
+                            self.drag_start_idx = index;
+                            self.active_index = index;
+                            cx.widget_action(
+                                self.widget_uid(),
+                                EdgeScrubberAction::Reorder { from, to: index },
+                            );
                         }
+                        return;
                     }
                 }
                 self.emit_for_y(cx, e.abs.y);

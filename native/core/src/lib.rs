@@ -695,6 +695,7 @@ impl LoginKey {
     }
 }
 
+#[allow(clippy::large_enum_variant)]
 pub enum Authentication {
     Password(String),
     GeneratedKey(LoginKey),
