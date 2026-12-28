@@ -1996,8 +1996,10 @@ impl MatchEvent for App {
                     self.active_session_idx = real_idx;
                     self.sessions[real_idx].pinned = true;
                     let sid = self.sessions[real_idx].id.clone();
+                    let htid = self.sessions[real_idx].herdr_terminal_id.clone();
                     self.manual_pins.insert(sid.clone(), true);
-        self.closed_session_ids.remove(&sid);
+                    self.sync_active_herdr_pin(cx, htid, true);
+                    self.closed_session_ids.remove(&sid);
                     self.harness_picker_open = false;
                     self.activate_selected_shell(cx);
                     self.sync_harness_picker(cx);
@@ -2686,8 +2688,10 @@ impl MatchEvent for App {
                     if !(self.sessions[idx].pinned && pinned_count <= 1) {
                         self.sessions[idx].pinned = !self.sessions[idx].pinned;
                         let sid = self.sessions[idx].id.clone();
+                        let htid = self.sessions[idx].herdr_terminal_id.clone();
                         let val = self.sessions[idx].pinned;
                         self.manual_pins.insert(sid, val);
+                        self.sync_active_herdr_pin(cx, htid, val);
                         self.sync_home_and_scrubber(cx);
                     }
                 }
@@ -2868,11 +2872,14 @@ impl MatchEvent for App {
                         if target_pc_idx == self.connected_pc_idx {
                             if let Some(item) = self.sessions.get_mut(real_idx) {
                                 let sid = item.id.clone();
+                                let htid = item.herdr_terminal_id.clone();
                                 let title = item.title.clone();
                                 item.pinned = false;
+                                item.herdr_pinned = false;
                                 self.manual_pins.insert(sid.clone(), false);
                                 self.pinned_order.retain(|id| id != &sid);
                                 self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
+                                self.sync_active_herdr_pin(cx, htid, false);
                             }
                             self.sync_home_and_scrubber(cx);
                             self.sync_top_bar(cx);
@@ -2882,9 +2889,14 @@ impl MatchEvent for App {
                             && let Some(item) = conn.sessions.get_mut(real_idx)
                         {
                             let sid = item.id.clone();
+                            let htid = item.herdr_terminal_id.clone();
                             let title = item.title.clone();
                             item.pinned = false;
+                            item.herdr_pinned = false;
                             conn.manual_pins.insert(sid.clone(), false);
+                            if let Some(tid) = htid {
+                                conn.session.set_herdr_pin(tid, false);
+                            }
                             self.pinned_order.retain(|id| id != &sid);
                             self.set_status(cx, Some(&format!("Unpinned \"{title}\".")));
                             self.sync_home_and_scrubber(cx);
@@ -3713,6 +3725,17 @@ impl App {
         true
     }
 
+    fn sync_active_herdr_pin(&self, cx: &mut Cx, herdr_tid: Option<String>, pinned: bool) {
+        let Some(tid) = herdr_tid else {
+            return;
+        };
+        if let Some(term) = self.ui.widget(cx, ids!(terminal)).borrow::<TerminalView>()
+            && let Some(session) = term.session.as_ref()
+        {
+            session.set_herdr_pin(tid, pinned);
+        }
+    }
+
     fn active_host_label(&self) -> &str {
         if self.configured_host.is_empty() {
             "host"
@@ -4353,8 +4376,10 @@ impl App {
             // Swipe right to toggle pin / unpin.
             self.sessions[idx].pinned = !self.sessions[idx].pinned;
             let sid = self.sessions[idx].id.clone();
+            let htid = self.sessions[idx].herdr_terminal_id.clone();
             let val = self.sessions[idx].pinned;
             self.manual_pins.insert(sid, val);
+            self.sync_active_herdr_pin(cx, htid, val);
             self.set_status(
                 cx,
                 Some(if val { "Pinned." } else { "Unpinned." }),

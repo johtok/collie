@@ -1131,6 +1131,25 @@ impl Session {
         });
     }
 
+    /// Persist pin/unpin state directly in Herdr (`herdr.pinned=1|0`) so desktop, CLI,
+    /// and other Collie devices stay in sync.
+    pub fn set_herdr_pin(&self, herdr_terminal_id: String, pinned: bool) {
+        if self.status() != Status::Ready {
+            return;
+        }
+        let Ok(runtime_handle) = native_runtime_handle() else {
+            return;
+        };
+        let worker = self.runtime.clone();
+        let state = self.state.clone();
+        runtime_handle.spawn(async move {
+            if worker.set_herdr_pin(&herdr_terminal_id, pinned).await.is_ok() {
+                state.herdr_changed.store(true, Ordering::Release);
+                (state.wake)();
+            }
+        });
+    }
+
     /// Spawn a new persistent `herdr-core` terminal running an optional harness binary,
     /// attach to it immediately, and notify `on_done` with `Ok(herdr_terminal_address)` or `Err`.
     pub fn spawn_herdr_harness<F>(

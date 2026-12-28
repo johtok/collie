@@ -387,6 +387,13 @@ impl HostRuntime {
         self.close_ssh_shell(terminal_id);
     }
 
+    /// Persist pin/unpin state on a `herdr-core` terminal via `label <t> herdr.pinned=1|0`.
+    pub async fn set_herdr_pin(&self, terminal_id: &str, pinned: bool) -> Result<(), HostRuntimeError> {
+        let cmd = herdr::pin_command(terminal_id, pinned);
+        let _ = self.exec_command(&cmd, Duration::from_secs(6)).await?;
+        Ok(())
+    }
+
     /// Spawn a new background `herdr-core` terminal running an optional harness binary.
     /// Returns the created terminal address (e.g. `"t4"`).
     pub async fn spawn_herdr_terminal(

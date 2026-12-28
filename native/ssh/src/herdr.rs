@@ -98,6 +98,16 @@ pub fn kill_command(terminal_id: &str) -> String {
     )
 }
 
+/// Build the SSH command to persist a pin/unpin label on a `herdr-core` terminal
+/// (`herdr.pinned=1` or `herdr.pinned=0`).
+pub fn pin_command(terminal_id: &str, pinned: bool) -> String {
+    let q = shell_quote(terminal_id);
+    let val = if pinned { "1" } else { "0" };
+    format!(
+        "{HERDR_PATH_PREFIX}; if command -v herdr-core >/dev/null 2>&1; then herdr-core label {q} herdr.pinned={val}; elif command -v hc >/dev/null 2>&1; then hc label {q} herdr.pinned={val}; fi"
+    )
+}
+
 /// Build the SSH command to start a new background `herdr-core` terminal running
 /// an optional harness command (e.g. `pi`, `claude`, `codex`, `opencode`, `agy`).
 pub fn run_command(harness: Option<&str>, workdir: Option<&str>, name: Option<&str>) -> String {
@@ -356,5 +366,7 @@ mod tests {
             parse_run_address(r#"{"address":"t7","name":"my-pi"}"#).as_deref(),
             Some("t7")
         );
+        assert!(pin_command("t1", true).contains("label t1 herdr.pinned=1"));
+        assert!(pin_command("t1", false).contains("label t1 herdr.pinned=0"));
     }
 }
