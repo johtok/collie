@@ -4627,6 +4627,26 @@ impl App {
     }
 
     fn connect_with_pending(&mut self, cx: &mut Cx, pending: PendingConnect) {
+        // Avoid tearing down and churning duplicate SSH logins to the same endpoint.
+        let same_target = self.configured_host == pending.target.host.trim()
+            && self.configured_port == pending.target.port
+            && self.configured_user == pending.target.username.trim();
+        let active_status = self
+            .ui
+            .widget(cx, ids!(terminal))
+            .borrow::<TerminalView>()
+            .and_then(|t| t.session.as_ref().map(Session::status));
+        if same_target
+            && matches!(
+                active_status,
+                Some(Status::Connecting | Status::Ready | Status::Reconnecting)
+            )
+        {
+            if active_status == Some(Status::Ready) {
+                self.set_screen(cx, Screen::Terminal);
+            }
+            return;
+        }
         let build_endpoint = |hop: &PendingHop| -> Result<Endpoint, &'static str> {
             let authentication = if hop.use_key {
                 let Some(entry) = self.vault_key_for_label(hop.key_label.as_deref()) else {

@@ -2866,6 +2866,17 @@ fn write_unix_socket_channel_for_key(
         })
 }
 
+fn stable_tunnel_port(remote_host: &str, remote_port: u16) -> u16 {
+    let mut hash: u32 = 2166136261;
+    for b in remote_host.bytes() {
+        hash ^= u32::from(b);
+        hash = hash.wrapping_mul(16777619);
+    }
+    hash ^= u32::from(remote_port);
+    hash = hash.wrapping_mul(16777619);
+    35000 + (hash % 20000) as u16
+}
+
 async fn open_local_forward_on(
     key: String,
     session: Arc<Session>,
@@ -2873,7 +2884,11 @@ async fn open_local_forward_on(
     remote_port: u16,
 ) -> Result<u16, TransportError> {
     session.ensure_alive()?;
-    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let preferred = stable_tunnel_port(&remote_host, remote_port);
+    let listener = match tokio::net::TcpListener::bind(("127.0.0.1", preferred)).await {
+        Ok(l) => l,
+        Err(_) => tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?,
+    };
     let local_port = listener.local_addr()?.port();
     let (cancel_tx, mut cancel_rx) = watch::channel(false);
     forwards()
