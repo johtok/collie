@@ -2795,6 +2795,7 @@ impl MatchEvent for App {
             return;
         }
         drop(terminal);
+        self.set_status(cx, Some("Connecting…"));
         self.start_ssh_connection(cx);
     }
 }
@@ -3358,6 +3359,10 @@ impl App {
             );
             return;
         }
+        self.set_status(
+            cx,
+            Some(&format!("Connecting to {}…", pc.display_name())),
+        );
         self.start_ssh_connection(cx);
     }
 
@@ -4934,6 +4939,11 @@ impl App {
                     session.recover_now();
                 }
                 self.set_status(cx, Some("Reconnecting…"));
+            } else if active_status == Some(Status::Connecting) {
+                self.set_status(
+                    cx,
+                    Some(&format!("Connecting to {}…", pending.target.host.trim())),
+                );
             }
             self.set_screen(cx, Screen::Terminal);
             return;

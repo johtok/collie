@@ -9,7 +9,8 @@ use crate::types::{
     HerdrWorkspaceSnapshot,
 };
 
-pub const HERDR_LS_CMD: &str = "command -v herdr-core >/dev/null 2>&1 && herdr-core ls --json 2>/dev/null || command -v hc >/dev/null 2>&1 && hc ls --json 2>/dev/null";
+pub const HERDR_PATH_PREFIX: &str = "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH\"";
+pub const HERDR_LS_CMD: &str = "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/opt/homebrew/bin:$PATH\"; if command -v herdr-core >/dev/null 2>&1; then herdr-core ls --json 2>/dev/null; elif command -v hc >/dev/null 2>&1; then hc ls --json 2>/dev/null; fi";
 
 #[derive(Debug, Deserialize)]
 struct CoreLsResponse {
@@ -85,7 +86,7 @@ pub fn shell_quote(s: &str) -> String {
 pub fn attach_command(terminal_id: &str) -> String {
     let q = shell_quote(terminal_id);
     format!(
-        "if command -v herdr-core >/dev/null 2>&1; then exec herdr-core attach {q} --history 200; else exec hc attach {q} --history 200; fi"
+        "{HERDR_PATH_PREFIX}; if command -v herdr-core >/dev/null 2>&1; then exec herdr-core attach {q} --history 200; else exec hc attach {q} --history 200; fi"
     )
 }
 
@@ -93,7 +94,7 @@ pub fn attach_command(terminal_id: &str) -> String {
 pub fn kill_command(terminal_id: &str) -> String {
     let q = shell_quote(terminal_id);
     format!(
-        "if command -v herdr-core >/dev/null 2>&1; then herdr-core kill {q}; else hc kill {q}; fi"
+        "{HERDR_PATH_PREFIX}; if command -v herdr-core >/dev/null 2>&1; then herdr-core kill {q}; else hc kill {q}; fi"
     )
 }
 

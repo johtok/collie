@@ -881,9 +881,12 @@ impl Session {
                                         let _ = worker
                                             .recover(false, "persistent keep-alive".to_owned())
                                             .await;
-                                    } else if status.get() == Status::Ready
-                                        && status.tunnels_need_restore.swap(false, Ordering::AcqRel)
-                                    {
+                                    } else if status.get() == Status::Ready {
+                                        if herdr_enabled {
+                                            worker.refresh_herdr_now().await;
+                                        }
+                                        if status.tunnels_need_restore.swap(false, Ordering::AcqRel)
+                                        {
                                         let saved: Vec<String> = status
                                             .tunnels
                                             .lock()
@@ -907,6 +910,7 @@ impl Session {
                                         }
                                         *status.tunnels.lock().unwrap() = restored;
                                         (status.wake)();
+                                        }
                                     }
                                 }
                             }

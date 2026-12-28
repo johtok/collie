@@ -148,11 +148,21 @@ impl HostRuntime {
             });
         }
 
-        // Start lightweight herdr-core discovery snapshot immediately when enabled
+        // Discover herdr-core (or legacy herdr) sessions immediately, and poll in background.
         if self.config.herdr_enabled {
             let _ = self.refresh_herdr_state(&shared).await;
         }
         Ok(())
+    }
+
+    pub async fn refresh_herdr_now(&self) {
+        if !self.config.herdr_enabled {
+            return;
+        }
+        let session = self.session.lock().await.clone();
+        if let Some(shared) = session {
+            let _ = self.refresh_herdr_state(&shared).await;
+        }
     }
 
     pub async fn refresh_herdr_state(&self, session: &SharedSession) -> Result<(), HostRuntimeError> {
