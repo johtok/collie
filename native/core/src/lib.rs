@@ -1115,6 +1115,51 @@ impl Session {
         });
     }
 
+    /// Spawn a new persistent `herdr-core` terminal running an optional harness binary,
+    /// attach to it immediately, and notify `on_done` with `Ok(herdr_terminal_address)` or `Err`.
+    pub fn spawn_herdr_harness<F>(
+        &self,
+        harness: Option<String>,
+        workdir: Option<String>,
+        name: Option<String>,
+        geometry: Geometry,
+        on_done: F,
+    ) -> Result<(), &'static str>
+    where
+        F: FnOnce(Result<String, String>) + Send + 'static,
+    {
+        if self.status() != Status::Ready {
+            return Err("SSH is not connected.");
+        }
+        let runtime_handle = native_runtime_handle().map_err(|_| "Could not initialize SSH.")?;
+        let worker = self.runtime.clone();
+        let state = self.state.clone();
+        runtime_handle.spawn(async move {
+            let res = worker
+                .spawn_herdr_terminal(harness.as_deref(), workdir.as_deref(), name.as_deref())
+                .await;
+            let outcome = match res {
+                Ok(addr) => {
+                    let Geometry {
+                        cols,
+                        rows,
+                        cell_width,
+                        cell_height,
+                    } = geometry;
+                    let _ = worker
+                        .open_terminal(addr.clone(), false, cols, rows, cell_width, cell_height)
+                        .await;
+                    state.herdr_changed.store(true, Ordering::Release);
+                    Ok(addr)
+                }
+                Err(e) => Err(e.to_string()),
+            };
+            on_done(outcome);
+            (state.wake)();
+        });
+        Ok(())
+    }
+
     pub fn open_harness_shell(
         &self,
         terminal_id: String,

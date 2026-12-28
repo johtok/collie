@@ -98,6 +98,39 @@ pub fn kill_command(terminal_id: &str) -> String {
     )
 }
 
+/// Build the SSH command to start a new background `herdr-core` terminal running
+/// an optional harness command (e.g. `pi`, `claude`, `codex`, `opencode`, `agy`).
+pub fn run_command(harness: Option<&str>, workdir: Option<&str>, name: Option<&str>) -> String {
+    let mut args = String::from("run --bg --json");
+    if let Some(n) = name.map(str::trim).filter(|s| !s.is_empty()) {
+        args.push_str(" --name ");
+        args.push_str(&shell_quote(n));
+    }
+    if let Some(dir) = workdir.map(str::trim).filter(|s| !s.is_empty()) {
+        args.push_str(" --cwd ");
+        args.push_str(&shell_quote(dir));
+    }
+    if let Some(cmd) = harness.map(str::trim).filter(|s| !s.is_empty() && *s != "sh") {
+        args.push_str(" -- ");
+        args.push_str(&shell_quote(cmd));
+    }
+    format!(
+        "{HERDR_PATH_PREFIX}; if command -v herdr-core >/dev/null 2>&1; then herdr-core {args}; elif command -v hc >/dev/null 2>&1; then hc {args}; else exit 127; fi"
+    )
+}
+
+/// Extract the terminal address (e.g. `"t4"`) from `herdr-core run --bg --json` output.
+pub fn parse_run_address(json_str: &str) -> Option<String> {
+    let start = json_str.find('{')?;
+    let val: serde_json::Value = serde_json::from_str(&json_str[start..]).ok()?;
+    val.get("address")
+        .or_else(|| val.get("terminal").and_then(|t| t.get("address")))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
 /// Parse the JSON output of `herdr-core ls --json` into Collie's `HerdrSessionSnapshot`.
 pub fn parse_core_ls_json(json_str: &str, session_name: &str) -> Result<HerdrSessionSnapshot, String> {
     let start = json_str.find('{').ok_or("No JSON object in herdr-core output")?;
@@ -317,5 +350,11 @@ mod tests {
         assert_eq!(snap.workspaces[1].agent_status, HerdrAgentStatus::Blocked);
         assert!(attach_command("t1").contains("herdr-core attach t1 --history 200"));
         assert!(attach_command("weird id").contains("'weird id'"));
+        assert!(run_command(Some("pi"), Some("/tmp/proj"), Some("my-pi"))
+            .contains("run --bg --json --name my-pi --cwd /tmp/proj -- pi"));
+        assert_eq!(
+            parse_run_address(r#"{"address":"t7","name":"my-pi"}"#).as_deref(),
+            Some("t7")
+        );
     }
 }

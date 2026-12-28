@@ -346,6 +346,24 @@ impl HostRuntime {
         self.close_ssh_shell(terminal_id);
     }
 
+    /// Spawn a new background `herdr-core` terminal running an optional harness binary.
+    /// Returns the created terminal address (e.g. `"t4"`).
+    pub async fn spawn_herdr_terminal(
+        &self,
+        harness: Option<&str>,
+        workdir: Option<&str>,
+        name: Option<&str>,
+    ) -> Result<String, HostRuntimeError> {
+        let cmd = herdr::run_command(harness, workdir, name);
+        let bytes = self.exec_command(&cmd, Duration::from_secs(12)).await?;
+        let out = String::from_utf8_lossy(&bytes);
+        herdr::parse_run_address(&out).ok_or_else(|| {
+            HostRuntimeError::SshTransportFailure(
+                "herdr-core did not return a terminal address.".into(),
+            )
+        })
+    }
+
     pub async fn exec_command(&self, command: &str, timeout: Duration) -> Result<Vec<u8>, HostRuntimeError> {
         let session = self
             .session

@@ -1308,6 +1308,7 @@ struct VaultKey {
 
 type KeyGenSlot = Arc<Mutex<Option<Result<VaultKey, &'static str>>>>;
 type ImageUploadSlot = Arc<Mutex<Option<Result<String, String>>>>;
+type HerdrSpawnSlot = Arc<Mutex<Option<(HarnessInfo, String, Result<String, String>)>>>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ClipboardPurpose {
@@ -1376,6 +1377,8 @@ struct App {
     pending_keygen: Option<KeyGenSlot>,
     #[rust]
     pending_image_upload: Option<ImageUploadSlot>,
+    #[rust]
+    pending_herdr_spawn: Option<HerdrSpawnSlot>,
     #[rust]
     event_log: Arc<Mutex<VecDeque<String>>>,
     #[rust]
@@ -1619,6 +1622,7 @@ impl AppMain for App {
             Event::Signal => {
                 self.poll_keygen(cx);
                 self.poll_image_upload(cx);
+                self.poll_herdr_spawn(cx);
                 self.update_session(cx);
             }
             Event::Clipboard(clip)
@@ -6634,6 +6638,88 @@ impl App {
         }
     }
 
+    fn poll_herdr_spawn(&mut self, cx: &mut Cx) {
+        let finished = self
+            .pending_herdr_spawn
+            .as_ref()
+            .and_then(|slot| slot.lock().unwrap().take());
+        let Some((harness, workdir_clean, result)) = finished else {
+            return;
+        };
+        self.pending_herdr_spawn = None;
+        match result {
+            Ok(addr) => {
+                let shell_id = format!("{}{addr}", collie_core::HERDR_TERMINAL_PREFIX);
+                if let Some(mut term) = self
+                    .ui
+                    .widget(cx, ids!(terminal))
+                    .borrow_mut::<TerminalView>()
+                {
+                    term.set_active_shell(cx, &shell_id);
+                }
+                let title = if workdir_clean.is_empty() {
+                    format!("{}-{}", harness.id, self.next_harness_seq)
+                } else {
+                    workdir_clean
+                        .trim_end_matches('/')
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(harness.id)
+                        .to_string()
+                };
+                let host_label = if self.configured_host.is_empty() {
+                    "ssh".into()
+                } else {
+                    self.configured_host.clone()
+                };
+                let (workspace, workspace_id) = if workdir_clean.is_empty() {
+                    if let Some(cur) = self.sessions.get(self.active_session_idx) {
+                        (cur.workspace.clone(), cur.workspace_id.clone())
+                    } else {
+                        ("default".into(), None)
+                    }
+                } else {
+                    (workdir_clean, None)
+                };
+                self.sessions.push(SessionItem {
+                    id: shell_id.clone(),
+                    host_label,
+                    title,
+                    harness: harness.id.into(),
+                    workspace,
+                    workspace_id,
+                    herdr_terminal_id: Some(addr.clone()),
+                    status: SessionStatus::Working,
+                    is_live_ssh: false,
+                    herdr_pinned: false,
+                    focused: true,
+                    pinned: true,
+                });
+                self.attached_herdr_panes.insert(addr.clone());
+                self.active_session_idx = self.sessions.len() - 1;
+                self.harness_picker_open = false;
+                self.sync_harness_picker(cx);
+                self.sync_home_and_scrubber(cx);
+                self.sync_top_bar(cx);
+                self.set_screen(cx, Screen::Terminal);
+                self.set_status(
+                    cx,
+                    Some(&format!("Started Herdr {} session ({addr}).", harness.name)),
+                );
+            }
+            Err(err) => {
+                // Fall back gracefully to a plain SSH shell if herdr-core cannot spawn it.
+                self.set_status(
+                    cx,
+                    Some(&format!(
+                        "Herdr spawn failed ({err}) — opening plain SSH shell."
+                    )),
+                );
+                self.launch_plain_harness_shell(cx, harness, workdir_clean);
+            }
+        }
+    }
+
     fn launch_selected_harness(&mut self, cx: &mut Cx, idx: usize) {
         let Some(harness) = self.detected_harnesses.get(idx).cloned() else {
             return;
@@ -6642,6 +6728,67 @@ impl App {
         let workdir_clean = workdir.trim().to_owned();
         let workdir_opt = (!workdir_clean.is_empty()).then_some(workdir_clean.clone());
         self.next_harness_seq += 1;
+
+        if self.herdr_enabled {
+            let spawn_name = format!("{}-{}", harness.id, self.next_harness_seq)
+                .to_ascii_lowercase()
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                .take(32)
+                .collect::<String>();
+            let slot: HerdrSpawnSlot = Arc::new(Mutex::new(None));
+            self.pending_herdr_spawn = Some(slot.clone());
+            let h_clone = harness.clone();
+            let wd_clone = workdir_clean.clone();
+            let res = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow::<TerminalView>()
+                .and_then(|term| {
+                    let session = term.session.as_ref()?;
+                    let bin = (harness.binary != "sh").then(|| harness.binary.to_owned());
+                    Some(session.spawn_herdr_harness(
+                        bin,
+                        workdir_opt,
+                        (!spawn_name.is_empty()).then_some(spawn_name),
+                        term.geometry,
+                        move |outcome| {
+                            *slot.lock().unwrap() = Some((h_clone, wd_clone, outcome));
+                        },
+                    ))
+                });
+            match res {
+                Some(Ok(())) => {
+                    self.harness_picker_open = false;
+                    self.sync_harness_picker(cx);
+                    self.set_status(
+                        cx,
+                        Some(&format!("Starting Herdr {} session…", harness.name)),
+                    );
+                    return;
+                }
+                Some(Err(err)) => {
+                    self.pending_herdr_spawn = None;
+                    self.set_status(cx, Some(err));
+                    return;
+                }
+                None => {
+                    self.pending_herdr_spawn = None;
+                    self.set_status(cx, Some("Connect to a PC over SSH first."));
+                    return;
+                }
+            }
+        }
+        self.launch_plain_harness_shell(cx, harness, workdir_clean);
+    }
+
+    fn launch_plain_harness_shell(
+        &mut self,
+        cx: &mut Cx,
+        harness: HarnessInfo,
+        workdir_clean: String,
+    ) {
+        let workdir_opt = (!workdir_clean.is_empty()).then_some(workdir_clean.clone());
         let terminal_id = format!("harness-{}", self.next_harness_seq);
 
         let opened = if let Some(mut term) = self
