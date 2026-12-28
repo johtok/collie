@@ -56,7 +56,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
 dependencies = [
- "memchr 2.8.4",
+ "memchr",
 ]
 
 [[package]]
@@ -759,7 +759,7 @@ dependencies = [
  "futures-macro",
  "futures-sink",
  "futures-task",
- "memchr 2.8.4",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -1154,14 +1154,6 @@ version = "0.1.0"
 source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
 
 [[package]]
-name = "makepad-gizmo"
-version = "0.1.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-math",
-]
-
-[[package]]
 name = "makepad-gpu-trace"
 version = "1.0.0"
 source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
@@ -1234,14 +1226,6 @@ version = "0.1.0"
 source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
 dependencies = [
  "makepad-micro-serde",
-]
-
-[[package]]
-name = "makepad-latex-math"
-version = "0.1.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "ttf-parser",
 ]
 
 [[package]]
@@ -1597,33 +1581,6 @@ name = "makepad-widgets"
 version = "2.0.0"
 source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
 dependencies = [
- "makepad-widgets-catalog",
- "makepad-widgets-collections",
- "makepad-widgets-core",
- "makepad-widgets-data",
- "makepad-widgets-editors",
- "makepad-widgets-extras",
- "makepad-widgets-fab",
- "makepad-widgets-hotkeys",
- "makepad-widgets-media",
- "makepad-widgets-menus",
- "makepad-widgets-pickers",
- "makepad-widgets-rich-text",
-]
-
-[[package]]
-name = "makepad-widgets-catalog"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-collections"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
  "makepad-widgets-core",
 ]
 
@@ -1640,85 +1597,6 @@ dependencies = [
  "makepad-stack-budget",
  "makepad-tween",
  "ttf-parser",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "makepad-widgets-data"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-editors"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-gizmo",
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-extras"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-fab"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-hotkeys"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-media"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-menus"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-pickers"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-widgets-core",
-]
-
-[[package]]
-name = "makepad-widgets-rich-text"
-version = "2.0.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "makepad-base64",
- "makepad-core-util",
- "makepad-html",
- "makepad-latex-math",
- "makepad-widgets-core",
- "pulldown-cmark",
  "unicode-segmentation",
 ]
 
@@ -1780,11 +1658,6 @@ name = "md5"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7ebb8d8732c6a6df3d8f032a82911cfc747e00efb95cc46e8d0acd5b5b88570c"
-
-[[package]]
-name = "memchr"
-version = "2.7.6"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
 
 [[package]]
 name = "memchr"
@@ -2153,16 +2026,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pulldown-cmark"
-version = "0.12.2"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-dependencies = [
- "bitflags 2.10.0",
- "memchr 2.7.6",
- "unicase",
-]
-
-[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2210,7 +2073,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
 dependencies = [
  "aho-corasick",
- "memchr 2.8.4",
+ "memchr",
  "regex-syntax",
 ]
 
@@ -2548,7 +2411,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
- "memchr 2.8.4",
+ "memchr",
  "serde",
  "serde_core",
  "zmij",
@@ -2843,11 +2706,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
-name = "unicase"
-version = "2.9.0"
-source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
-
-[[package]]
 name = "unicode-bidi"
 version = "0.3.18"
 source = "git+https://github.com/makepad/makepad?rev=15cf31c3a0f67f762acf7c382b8322554b6415d3#15cf31c3a0f67f762acf7c382b8322554b6415d3"
@@ -2915,7 +2773,7 @@ dependencies = [
  "bitflags 2.13.2",
  "cursor-icon",
  "log",
- "memchr 2.8.4",
+ "memchr",
 ]
 
 [[package]]
