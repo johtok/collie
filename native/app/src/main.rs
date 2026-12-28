@@ -329,6 +329,19 @@ script_mod! {
                 draw_text.text_style: collie_font{font_size: 13.5}
                 text: "\u{f013}"
             }
+            disconnect_btn := CollieBtn{
+                visible: false
+                width: 36.0 height: 38.0
+                padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                draw_bg +: {
+                    color: #0000
+                    color_hover: #2a1414
+                    color_down: #3d1c1c
+                    border_size: 0.0
+                }
+                draw_text.text_style: collie_font{font_size: 13.0}
+                text: "\u{f00d}"
+            }
             connect_btn := ColliePrimaryBtn{
                 height: 38.0
                 padding: Inset{top: 0 bottom: 0 left: 12 right: 12}
@@ -694,6 +707,19 @@ script_mod! {
                             // Live sessions card (shown at top when connected to a PC)
                             live_sessions_card := CollieCard{
                                 visible: false
+                                home_host_bar := ScrollXView{
+                                    visible: false
+                                    width: Fill height: 42.0
+                                    flow: Right align: Align{y: 0.5}
+                                    padding: Inset{top: 4 bottom: 2 left: 8 right: 8}
+                                    spacing: 6
+                                    hh_0 := CollieFilterChip{ visible: false text: "" }
+                                    hh_1 := CollieFilterChip{ visible: false text: "" }
+                                    hh_2 := CollieFilterChip{ visible: false text: "" }
+                                    hh_3 := CollieFilterChip{ visible: false text: "" }
+                                    hh_4 := CollieFilterChip{ visible: false text: "" }
+                                    hh_5 := CollieFilterChip{ visible: false text: "" }
+                                }
                                 live_head := SolidView{
                                     width: Fill height: Fit
                                     flow: Right align: Align{y: 0.5}
@@ -2076,16 +2102,64 @@ impl MatchEvent for App {
             }
         }
 
-        // Stacked saved PC cards on Home (edit / connect / open)
-        let pc_card_btns: [(&[LiveId], &[LiveId]); 6] = [
-            (ids!(pc_0.head.edit_btn), ids!(pc_0.head.connect_btn)),
-            (ids!(pc_1.head.edit_btn), ids!(pc_1.head.connect_btn)),
-            (ids!(pc_2.head.edit_btn), ids!(pc_2.head.connect_btn)),
-            (ids!(pc_3.head.edit_btn), ids!(pc_3.head.connect_btn)),
-            (ids!(pc_4.head.edit_btn), ids!(pc_4.head.connect_btn)),
-            (ids!(pc_5.head.edit_btn), ids!(pc_5.head.connect_btn)),
+        // Scrollable connected-host switcher bar at top of Home
+        let hh_btns: [&[LiveId]; 6] = [
+            ids!(hh_0),
+            ids!(hh_1),
+            ids!(hh_2),
+            ids!(hh_3),
+            ids!(hh_4),
+            ids!(hh_5),
         ];
-        for (idx, (edit_id, conn_id)) in pc_card_btns.iter().enumerate() {
+        let live_host_indices = self.live_host_indices();
+        for (slot, btn_id) in hh_btns.iter().enumerate() {
+            if let Some(&pc_idx) = live_host_indices.get(slot)
+                && self.ui.button(cx, btn_id).clicked(actions)
+            {
+                if self.connected_pc_idx != Some(pc_idx) {
+                    self.restore_parked_host(cx, pc_idx);
+                }
+                self.active_pc_idx = Some(pc_idx);
+                self.sync_home_and_scrubber(cx);
+                self.sync_top_bar(cx);
+                return;
+            }
+        }
+
+        // Stacked saved PC cards on Home (edit / disconnect / connect / open)
+        let pc_card_btns: [(&[LiveId], &[LiveId], &[LiveId]); 6] = [
+            (
+                ids!(pc_0.head.edit_btn),
+                ids!(pc_0.head.disconnect_btn),
+                ids!(pc_0.head.connect_btn),
+            ),
+            (
+                ids!(pc_1.head.edit_btn),
+                ids!(pc_1.head.disconnect_btn),
+                ids!(pc_1.head.connect_btn),
+            ),
+            (
+                ids!(pc_2.head.edit_btn),
+                ids!(pc_2.head.disconnect_btn),
+                ids!(pc_2.head.connect_btn),
+            ),
+            (
+                ids!(pc_3.head.edit_btn),
+                ids!(pc_3.head.disconnect_btn),
+                ids!(pc_3.head.connect_btn),
+            ),
+            (
+                ids!(pc_4.head.edit_btn),
+                ids!(pc_4.head.disconnect_btn),
+                ids!(pc_4.head.connect_btn),
+            ),
+            (
+                ids!(pc_5.head.edit_btn),
+                ids!(pc_5.head.disconnect_btn),
+                ids!(pc_5.head.connect_btn),
+            ),
+        ];
+        for (idx, (edit_id, disc_id, conn_id)) in pc_card_btns.iter().enumerate() {
             if idx >= self.saved_pcs.len() {
                 continue;
             }
@@ -2096,6 +2170,10 @@ impl MatchEvent for App {
                 self.populate_form_from_pc(cx, &pc);
                 self.ui.button(cx, ids!(add_pc_delete)).set_visible(cx, true);
                 self.navigate_to(cx, Screen::AddPc);
+                return;
+            }
+            if self.ui.button(cx, disc_id).clicked(actions) {
+                self.disconnect_pc(cx, idx);
                 return;
             }
             if self.ui.button(cx, conn_id).clicked(actions) {
@@ -4731,6 +4809,67 @@ impl App {
         }
     }
 
+    fn live_host_indices(&self) -> Vec<usize> {
+        let mut set = std::collections::BTreeSet::new();
+        if let Some(idx) = self.connected_pc_idx {
+            set.insert(idx);
+        }
+        for &idx in self.parked_hosts.keys() {
+            set.insert(idx);
+        }
+        set.into_iter().collect()
+    }
+
+    fn disconnect_pc(&mut self, cx: &mut Cx, idx: usize) {
+        let name = self
+            .saved_pcs
+            .get(idx)
+            .map(|p| p.display_name().to_owned())
+            .unwrap_or_else(|| "host".into());
+        if self.connected_pc_idx == Some(idx) {
+            if let Some(mut term) = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow_mut::<TerminalView>()
+            {
+                term.session.take();
+                term.background.redraw(cx);
+            }
+            cx.hide_text_ime();
+            self.connected_pc_idx = None;
+            self.pending_connect = None;
+            self.pending_tofu = None;
+            self.desired_session_id = None;
+            self.pending_restore_tunnels.clear();
+            self.sessions.clear();
+            self.herdr_spaces.clear();
+            self.attached_herdr_panes.clear();
+            self.manual_pins.clear();
+            self.closed_session_ids.clear();
+            self.listening_ports.clear();
+            self.active_tunnels.clear();
+            self.herdr_initial_attached = false;
+            self.selected_space_id = None;
+            self.home_filter_pinned = false;
+            self.active_session_idx = 0;
+            // Promote the next live parked host so Home stays populated seamlessly.
+            if let Some(&next_idx) = self.parked_hosts.keys().next() {
+                self.restore_parked_host(cx, next_idx);
+            } else {
+                self.herdr_summary = "disconnected".into();
+                android_bubbles::set_keep_alive(false);
+            }
+        } else {
+            self.parked_hosts.remove(&idx);
+            if self.connected_pc_idx.is_none() && self.parked_hosts.is_empty() {
+                android_bubbles::set_keep_alive(false);
+            }
+        }
+        self.sync_home_and_scrubber(cx);
+        self.sync_top_bar(cx);
+        self.set_status(cx, Some(&format!("Disconnected {name}")));
+    }
+
     fn all_pinned_entries(&self) -> Vec<(Option<usize>, usize, SessionStatus, String, String)> {
         let mut by_host: BTreeMap<Option<usize>, Vec<(usize, SessionStatus, String, String)>> =
             BTreeMap::new();
@@ -4954,6 +5093,28 @@ impl App {
                 } else {
                     self.parked_hosts.get(&idx).map(|c| c.session.status())
                 };
+                let disc_btns: [&[LiveId]; 6] = [
+                    ids!(pc_0.head.disconnect_btn),
+                    ids!(pc_1.head.disconnect_btn),
+                    ids!(pc_2.head.disconnect_btn),
+                    ids!(pc_3.head.disconnect_btn),
+                    ids!(pc_4.head.disconnect_btn),
+                    ids!(pc_5.head.disconnect_btn),
+                ];
+                let is_live = matches!(
+                    pc_status,
+                    Some(Status::Ready | Status::Connecting | Status::Reconnecting)
+                );
+                let disc_btn = self.ui.button(cx, disc_btns[idx]);
+                disc_btn.set_visible(cx, is_live);
+                if is_live {
+                    let mut disc_w = self.ui.widget(cx, disc_btns[idx]);
+                    let clear = vec4(0.0, 0.0, 0.0, 0.0);
+                    script_apply_eval!(cx, disc_w, {
+                        draw_bg +: { color: #(clear), border_color: #(clear) }
+                        draw_text +: { color: #(pal.muted), color_hover: #(pal.danger), color_down: #(pal.danger) }
+                    });
+                }
                 let (dot_color, conn_text) = match pc_status {
                     Some(Status::Ready) => (pal.done, "\u{f120} open"),
                     Some(Status::Reconnecting) => (pal.working, "\u{f021} open"),
@@ -5001,6 +5162,54 @@ impl App {
                 });
             } else {
                 self.ui.view(cx, card_id).set_visible(cx, false);
+            }
+        }
+
+        // Sync scrollable connected-host switcher bar at top of Home live sessions card.
+        let live_hosts = self.live_host_indices();
+        let show_host_bar = live_hosts.len() > 1;
+        self.ui.view(cx, ids!(home_host_bar)).set_visible(cx, show_host_bar);
+        let hh_btns: [&[LiveId]; 6] = [
+            ids!(hh_0),
+            ids!(hh_1),
+            ids!(hh_2),
+            ids!(hh_3),
+            ids!(hh_4),
+            ids!(hh_5),
+        ];
+        for (slot, btn_id) in hh_btns.iter().enumerate() {
+            let btn = self.ui.button(cx, btn_id);
+            if show_host_bar && let Some(&pc_idx) = live_hosts.get(slot) {
+                btn.set_visible(cx, true);
+                let host_name = self
+                    .saved_pcs
+                    .get(pc_idx)
+                    .map(|p| p.display_name())
+                    .unwrap_or("host");
+                let count = if self.connected_pc_idx == Some(pc_idx) {
+                    self.sessions.len()
+                } else {
+                    self.parked_hosts
+                        .get(&pc_idx)
+                        .map(|c| c.sessions.len())
+                        .unwrap_or(0)
+                };
+                btn.set_text(cx, &format!("{host_name} · {count}"));
+                let selected = self.connected_pc_idx == Some(pc_idx);
+                let mut w = self.ui.widget(cx, btn_id);
+                if selected {
+                    script_apply_eval!(cx, w, {
+                        draw_bg +: { color: #(pal.accent), border_color: #(pal.accent) }
+                        draw_text +: { color: #(pal.accent_fg) }
+                    });
+                } else {
+                    script_apply_eval!(cx, w, {
+                        draw_bg +: { color: #(pal.surface2), border_color: #(pal.border) }
+                        draw_text +: { color: #(pal.text) }
+                    });
+                }
+            } else {
+                btn.set_visible(cx, false);
             }
         }
 
