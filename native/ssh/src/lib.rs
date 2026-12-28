@@ -162,6 +162,36 @@ impl HostRuntime {
         let session = self.session.lock().await.clone();
         if let Some(shared) = session {
             let _ = self.refresh_herdr_state(&shared).await;
+        } else {
+            self.set_conn_state(
+                HostConnectionState::Reconnecting,
+                Some("SSH session closed".into()),
+            );
+        }
+    }
+
+    /// Lightweight keepalive probe for non-Herdr SSH hosts.
+    /// Marks the session as `Reconnecting` and clears the dead handle on failure.
+    pub async fn probe_or_mark_dropped(&self) -> bool {
+        let session = self.session.lock().await.clone();
+        let Some(shared) = session else {
+            self.set_conn_state(
+                HostConnectionState::Reconnecting,
+                Some("SSH session closed".into()),
+            );
+            return false;
+        };
+        match exec_command(&shared, "true", Duration::from_secs(5)).await {
+            Ok(_) => true,
+            Err(err) => {
+                *self.session.lock().await = None;
+                *self.jump_session.lock().await = None;
+                self.set_conn_state(
+                    HostConnectionState::Reconnecting,
+                    Some(format!("Connection dropped: {err}")),
+                );
+                false
+            }
         }
     }
 
@@ -197,12 +227,23 @@ impl HostRuntime {
                     },
                 }
             }
-            Err(err) => HostStateSnapshot {
-                revision: rev,
-                freshness: HostFreshness::Unavailable,
-                error: Some(err.to_string()),
-                snapshot: None,
-            },
+            Err(err) => {
+                // Transport failure means the SSH connection itself dropped — trigger reconnect
+                // instead of silently pretending Herdr disappeared.
+                let msg = err.to_string();
+                *self.session.lock().await = None;
+                *self.jump_session.lock().await = None;
+                self.set_conn_state(
+                    HostConnectionState::Reconnecting,
+                    Some(format!("Connection dropped: {msg}")),
+                );
+                HostStateSnapshot {
+                    revision: rev,
+                    freshness: HostFreshness::Unavailable,
+                    error: Some(msg),
+                    snapshot: None,
+                }
+            }
         };
         self.set_herdr_state(next);
         Ok(())
@@ -464,9 +505,32 @@ impl HostRuntime {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    pub async fn recover(&self, force: bool, _reason: String) -> Result<(), HostRuntimeError> {
+    pub async fn recover(&self, force: bool, reason: String) -> Result<(), HostRuntimeError> {
         if force || self.session.lock().await.is_none() {
-            self.connect().await?;
+            self.emit(HostRuntimeEvent::ReconnectScheduled {
+                runtime_id: self.runtime_id(),
+                attempt: 1,
+                delay_ms: 0,
+                reason,
+            });
+            match self.connect().await {
+                Ok(()) => {
+                    self.emit(HostRuntimeEvent::Reconnected {
+                        runtime_id: self.runtime_id(),
+                        generation: 1,
+                        restored_terminals: 0,
+                    });
+                }
+                Err(err) => {
+                    *self.session.lock().await = None;
+                    *self.jump_session.lock().await = None;
+                    self.set_conn_state(
+                        HostConnectionState::Reconnecting,
+                        Some(format!("Reconnect failed: {err}")),
+                    );
+                    return Err(err);
+                }
+            }
         }
         Ok(())
     }

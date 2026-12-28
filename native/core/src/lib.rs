@@ -456,6 +456,7 @@ struct State {
     closed_shells: Mutex<Vec<String>>,
     tunnel_event: Mutex<Option<TunnelEvent>>,
     terminal_alert: Mutex<Option<TerminalAlert>>,
+    last_error: Mutex<Option<String>>,
     latency_ms: AtomicU32,
     reconnect_attempt: AtomicU32,
     herdr_changed: AtomicBool,
@@ -544,6 +545,7 @@ impl HostRuntimeEventSink for Events {
             HostRuntimeEvent::ConnectionStateChanged { status, .. } => match status.state {
                 HostConnectionState::Connected => {
                     self.state.reconnect_attempt.store(0, Ordering::Release);
+                    *self.state.last_error.lock().unwrap() = None;
                     if matches!(self.state.get(), Status::Reconnecting) {
                         if !self.state.tunnels.lock().unwrap().is_empty() {
                             self.state
@@ -554,6 +556,9 @@ impl HostRuntimeEventSink for Events {
                     }
                 }
                 HostConnectionState::Reconnecting | HostConnectionState::Connecting => {
+                    if let Some(err) = status.error {
+                        *self.state.last_error.lock().unwrap() = Some(err);
+                    }
                     self.state
                         .reconnect_attempt
                         .store(status.reconnect_attempt.max(1), Ordering::Release);
@@ -562,6 +567,9 @@ impl HostRuntimeEventSink for Events {
                     }
                 }
                 HostConnectionState::Failed | HostConnectionState::Disconnected => {
+                    if let Some(err) = status.error {
+                        *self.state.last_error.lock().unwrap() = Some(err);
+                    }
                     // Never drop an established connection automatically — stay in
                     // Reconnecting and let the persistent keep-alive watchdog retry
                     // until the user explicitly disconnects or closes the app.
@@ -794,6 +802,7 @@ impl Session {
             closed_shells: Mutex::new(Vec::new()),
             tunnel_event: Mutex::new(None),
             terminal_alert: Mutex::new(None),
+            last_error: Mutex::new(None),
             latency_ms: AtomicU32::new(0),
             reconnect_attempt: AtomicU32::new(0),
             herdr_changed: AtomicBool::new(false),
@@ -885,6 +894,8 @@ impl Session {
                                     } else if status.get() == Status::Ready {
                                         if herdr_enabled {
                                             worker.refresh_herdr_now().await;
+                                        } else {
+                                            let _ = worker.probe_or_mark_dropped().await;
                                         }
                                         if status.tunnels_need_restore.swap(false, Ordering::AcqRel)
                                         {
@@ -952,6 +963,10 @@ impl Session {
 
     pub fn reconnect_attempt(&self) -> u32 {
         self.state.reconnect_attempt.load(Ordering::Acquire)
+    }
+
+    pub fn last_error(&self) -> Option<String> {
+        self.state.last_error.lock().unwrap().clone()
     }
 
     pub fn recover_now(&self) {

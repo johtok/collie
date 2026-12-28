@@ -5185,7 +5185,7 @@ impl App {
                 }
                 let (dot_color, conn_text) = match pc_status {
                     Some(Status::Ready) => (pal.done, "\u{f120} open"),
-                    Some(Status::Reconnecting) => (pal.working, "\u{f021} open"),
+                    Some(Status::Reconnecting) => (pal.blocked, "\u{f021} dropped"),
                     Some(Status::Connecting) => (pal.working, "…"),
                     _ => (pal.idle, "\u{f120} connect"),
                 };
@@ -7162,13 +7162,35 @@ impl App {
             Some(Status::Reconnecting) => {
                 let first_reconnecting = self.last_ssh_result != Some("Reconnecting");
                 self.last_ssh_result = Some("Reconnecting");
+                let (attempt, err_detail) = self
+                    .ui
+                    .widget(cx, ids!(terminal))
+                    .borrow::<TerminalView>()
+                    .and_then(|t| {
+                        t.session
+                            .as_ref()
+                            .map(|s| (s.reconnect_attempt(), s.last_error()))
+                    })
+                    .unwrap_or((1, None));
                 if first_reconnecting {
                     self.sync_home_and_scrubber(cx);
                 }
                 self.sync_top_bar(cx);
-                self.set_status(cx, Some("Connection hiccup — auto-reconnecting…"));
+                let host = if self.configured_host.is_empty() {
+                    "host"
+                } else {
+                    self.configured_host.as_str()
+                };
+                let msg = match err_detail {
+                    Some(err) if !err.is_empty() => {
+                        format!("Connection dropped ({host}) — {err} · retry {attempt}")
+                    }
+                    _ => format!("Connection dropped ({host}) — reconnecting… (retry {attempt})"),
+                };
+                self.set_status(cx, Some(&msg));
             }
             Some(Status::Ready) => {
+                let was_reconnecting = self.last_ssh_result == Some("Reconnecting");
                 // Wipe transient passwords in RAM as soon as the session is up, while
                 // keeping the non-secret endpoint metadata so multi-host parking works.
                 if let Some(pending) = &mut self.pending_connect {
@@ -7186,6 +7208,16 @@ impl App {
                     let _ = android_bubbles::ensure_notification_permission();
                 }
                 if first_ready {
+                    let host = if self.configured_host.is_empty() {
+                        "host"
+                    } else {
+                        self.configured_host.as_str()
+                    };
+                    if was_reconnecting {
+                        self.set_status(cx, Some(&format!("Reconnected to {host}.")));
+                    } else {
+                        self.set_status(cx, Some(&format!("Connected to {host}.")));
+                    }
                     if let Some(first) = self.sessions.first_mut() {
                         first.status = SessionStatus::Done;
                     }
