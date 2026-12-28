@@ -3367,10 +3367,10 @@ impl App {
                 .ui
                 .widget(cx, ids!(terminal))
                 .borrow::<TerminalView>()
-                .is_some_and(|t| t.session.is_some());
+                .and_then(|t| t.session.as_ref().map(Session::status))
+                .is_some_and(|st| matches!(st, Status::Ready | Status::Connecting));
         self.active_pc_idx = Some(idx);
         self.editing_pc_idx = Some(idx);
-        self.sync_configured_from_active_pc();
         self.persist_state(cx);
         if already_connected {
             self.set_screen(cx, Screen::Terminal);
@@ -3381,6 +3381,7 @@ impl App {
         let needs_target_pw = !pc.use_key;
         let needs_jump_pw = pc.jump.as_ref().is_some_and(|j| !j.use_key);
         if needs_target_pw || needs_jump_pw {
+            self.sync_configured_from_active_pc();
             self.ui.button(cx, ids!(add_pc_delete)).set_visible(cx, true);
             self.navigate_to(cx, Screen::AddPc);
             self.set_status(
@@ -4952,10 +4953,22 @@ impl App {
     }
 
     fn connect_with_pending(&mut self, cx: &mut Cx, pending: PendingConnect) {
-        // Avoid tearing down and churning duplicate SSH logins to the same endpoint.
-        let same_target = self.configured_host == pending.target.host.trim()
-            && self.configured_port == pending.target.port
-            && self.configured_user == pending.target.username.trim();
+        // Avoid tearing down and churning duplicate SSH logins to the SAME live endpoint.
+        // Compare against `pending_connect` (the actual active session endpoint), not
+        // display/UI fields like `configured_host`, which may already reflect a newly clicked PC.
+        let same_target = self.pending_connect.as_ref().is_some_and(|cur| {
+            cur.target.host.trim() == pending.target.host.trim()
+                && cur.target.port == pending.target.port
+                && cur.target.username.trim() == pending.target.username.trim()
+                && cur
+                    .jump
+                    .as_ref()
+                    .map(|j| (j.host.trim(), j.port, j.username.trim()))
+                    == pending
+                        .jump
+                        .as_ref()
+                        .map(|j| (j.host.trim(), j.port, j.username.trim()))
+        });
         let active_status = self
             .ui
             .widget(cx, ids!(terminal))
