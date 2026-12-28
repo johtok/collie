@@ -783,43 +783,42 @@ script_mod! {
 
                             CollieHairline{}
 
-                            // Swipeable 2-Row Extra Keys Dock (Page 1: nav/mods · swipe left → Page 2: DEL/^C/symbols/zoom)
-                            termux_keys_panel := ScrollXView{
-                                width: Fill height: 64.0
-                                flow: Right align: Align{y: 0.5}
+                            // Compact Extra Keys Dock (1 row by default, toggle `…` for full 2-row dock)
+                            termux_keys_panel := View{
+                                width: Fill height: Fit
+                                flow: Down
                                 padding: Inset{top: 3 bottom: 3 left: 3 right: 3}
-                                spacing: 8
-                                ek_page_1 := View{
-                                    width: 360.0 height: Fit
+                                spacing: 3
+                                View{
+                                    flow: Right width: Fill height: Fit spacing: 2
+                                    ek_esc := CollieEkKey{ text: "ESC" }
+                                    ek_tab := CollieEkKey{ text: "TAB" }
+                                    ek_ctrl := CollieEkKey{ text: "CTRL" }
+                                    ek_alt := CollieEkKey{ text: "ALT" }
+                                    ek_ctrl_c := CollieEkKey{ text: "^C" }
+                                    ek_up := CollieEkKey{ text: "▲" }
+                                    ek_down := CollieEkKey{ text: "▼" }
+                                    ek_more_btn := CollieEkKey{ text: "…" }
+                                }
+                                ek_extra_wrap := View{
+                                    visible: false
+                                    width: Fill height: Fit
                                     flow: Down spacing: 3
                                     View{
                                         flow: Right width: Fill height: Fit spacing: 2
-                                        ek_esc := CollieEkKey{ text: "ESC" }
                                         ek_slash := CollieEkKey{ text: "/" }
                                         ek_dash := CollieEkKey{ text: "-" }
                                         ek_home := CollieEkKey{ text: "HOME" }
-                                        ek_up := CollieEkKey{ text: "▲" }
                                         ek_end := CollieEkKey{ text: "END" }
                                         ek_pgup := CollieEkKey{ text: "PGUP" }
-                                    }
-                                    View{
-                                        flow: Right width: Fill height: Fit spacing: 2
-                                        ek_tab := CollieEkKey{ text: "TAB" }
-                                        ek_ctrl := CollieEkKey{ text: "CTRL" }
-                                        ek_alt := CollieEkKey{ text: "ALT" }
                                         ek_left := CollieEkKey{ text: "◀" }
-                                        ek_down := CollieEkKey{ text: "▼" }
                                         ek_right := CollieEkKey{ text: "▶" }
                                         ek_pgdn := CollieEkKey{ text: "PGDN" }
                                     }
-                                }
-                                ek_page_2 := View{
-                                    width: 360.0 height: Fit
-                                    flow: Down spacing: 3
                                     View{
                                         flow: Right width: Fill height: Fit spacing: 2
                                         ek_del := CollieEkKey{ text: "DEL" }
-                                        ek_ctrl_c := CollieEkKey{ text: "^C" }
+                                        ek_bksp := CollieEkKey{ text: "BKSP" }
                                         ek_ctrl_d := CollieEkKey{ text: "^D" }
                                         ek_ctrl_z := CollieEkKey{ text: "^Z" }
                                         ek_pipe := CollieEkKey{ text: "|" }
@@ -828,13 +827,12 @@ script_mod! {
                                     }
                                     View{
                                         flow: Right width: Fill height: Fit spacing: 2
-                                        ek_bksp := CollieEkKey{ text: "BKSP" }
                                         ek_lbrack := CollieEkKey{ text: "[" }
                                         ek_rbrack := CollieEkKey{ text: "]" }
                                         ek_lbrace := CollieEkKey{ text: "{" }
                                         ek_rbrace := CollieEkKey{ text: "}" }
-                                        zoom_out_btn := CollieEkKey{ text: "\u{f010}" }
-                                        zoom_in_btn := CollieEkKey{ text: "\u{f00e}" }
+                                        zoom_out_btn := CollieEkKey{ visible: false text: "\u{f010}" }
+                                        zoom_in_btn := CollieEkKey{ visible: false text: "\u{f00e}" }
                                     }
                                 }
                             }
@@ -1359,6 +1357,10 @@ struct App {
     #[rust]
     keyboard_visible: bool,
     #[rust]
+    ek_expanded: bool,
+    #[rust]
+    app_in_foreground: bool,
+    #[rust]
     initialized: bool,
     #[cfg(not(target_os = "android"))]
     #[rust]
@@ -1430,6 +1432,7 @@ impl AppMain for App {
                 self.set_screen(cx, self.screen.unwrap_or(Screen::Home));
             }
             Event::Resume | Event::WindowGotFocus(_) => {
+                self.app_in_foreground = true;
                 if let Some(mut term) = self
                     .ui
                     .widget(cx, ids!(terminal))
@@ -1447,6 +1450,9 @@ impl AppMain for App {
                         term.focus_for_ime(cx, false);
                     }
                 }
+            }
+            Event::Pause | Event::WindowLostFocus(_) => {
+                self.app_in_foreground = false;
             }
             Event::Signal => {
                 self.poll_keygen(cx);
@@ -1517,6 +1523,13 @@ impl MatchEvent for App {
                 self.sync_home_and_scrubber(cx);
                 self.sync_top_bar(cx);
             }
+            return;
+        }
+        if self.ui.button(cx, ids!(ek_more_btn)).clicked(actions) {
+            self.ek_expanded = !self.ek_expanded;
+            self.ui
+                .view(cx, ids!(ek_extra_wrap))
+                .set_visible(cx, self.ek_expanded);
             return;
         }
         if self.ui.button(cx, ids!(scroll_bottom_btn)).clicked(actions) {
@@ -2625,6 +2638,7 @@ impl App {
         self.herdr_summary = "plain ssh · herdr off".into();
         self.form_qr_autosend = true;
         self.confirm_close_session = false;
+        self.app_in_foreground = true;
         self.safe_insets = cx.display_context.safe_area_insets;
         self.sync_system_dark(cx);
         self.maybe_load_persisted_state(cx);
@@ -4076,7 +4090,7 @@ impl App {
         for (idx, qr_id) in qr_ids.iter().enumerate() {
             let btn = self.ui.button(cx, qr_id);
             if let Some(qr) = self.quick_replies.get(idx) {
-                btn.set_text(cx, &qr.chip_text());
+                btn.set_text(cx, &qr.icon);
                 btn.set_visible(cx, true);
             } else {
                 btn.set_visible(cx, false);
@@ -4246,10 +4260,9 @@ impl App {
                 .and_then(|i| self.saved_pcs.get(i))
                 .map(SavedPc::display_name)
                 .unwrap_or(self.configured_host.as_str());
-            self.ui.label(cx, ids!(pc_herdr_status)).set_text(
-                cx,
-                &format!("{} · {}", conn_name, self.herdr_summary),
-            );
+            self.ui
+                .label(cx, ids!(pc_herdr_status))
+                .set_text(cx, &format!("{} · {}", conn_name, self.sessions.len()));
             self.ui
                 .button(cx, ids!(pc_tunnels_btn))
                 .set_visible(cx, ssh_status == Some(Status::Ready));
@@ -4257,7 +4270,7 @@ impl App {
                 .button(cx, ids!(pc_new_session_btn))
                 .set_visible(cx, ssh_status == Some(Status::Ready));
 
-            let show_filters = self.herdr_spaces.len() > 1 || self.sessions.len() > 1;
+            let show_filters = self.sessions.len() > 2;
             self.ui
                 .view(cx, ids!(home_space_bar))
                 .set_visible(cx, show_filters);
@@ -5949,8 +5962,8 @@ impl App {
             }
             items.retain(|item| !self.closed_session_ids.contains(&item.id));
 
-            // Fire real Android notifications on Blocked / Done agent transitions
-            if self.herdr_seen_first_snapshot {
+            // Fire real Android notifications on Blocked / Done transitions only in background.
+            if self.herdr_seen_first_snapshot && !self.app_in_foreground {
                 let pal = self.current_palette();
                 for item in &items {
                     if item.herdr_terminal_id.is_none() {
