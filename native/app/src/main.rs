@@ -1271,6 +1271,7 @@ struct VaultKey {
 }
 
 type KeyGenSlot = Arc<Mutex<Option<Result<VaultKey, &'static str>>>>;
+type ImageUploadSlot = Arc<Mutex<Option<Result<String, String>>>>;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ClipboardPurpose {
@@ -1338,7 +1339,7 @@ struct App {
     #[rust]
     pending_keygen: Option<KeyGenSlot>,
     #[rust]
-    pending_image_upload: Option<Arc<Mutex<Option<Result<String, String>>>>>,
+    pending_image_upload: Option<ImageUploadSlot>,
     #[rust]
     trusted_hosts: HashMap<(String, u16), String>,
     #[rust]
@@ -2162,12 +2163,26 @@ impl MatchEvent for App {
                         term.background.redraw(cx);
                     }
                     self.connected_pc_idx = None;
+                    self.pending_connect = None;
                     self.sessions.clear();
                     self.active_session_idx = 0;
                 } else if let Some(c) = self.connected_pc_idx
                     && c > idx
                 {
                     self.connected_pc_idx = Some(c - 1);
+                }
+                // Re-index parked multi-host sessions after removing `idx`.
+                let mut remapped = BTreeMap::new();
+                for (k, v) in std::mem::take(&mut self.parked_hosts) {
+                    if k < idx {
+                        remapped.insert(k, v);
+                    } else if k > idx {
+                        remapped.insert(k - 1, v);
+                    }
+                }
+                self.parked_hosts = remapped;
+                if self.connected_pc_idx.is_none() && self.parked_hosts.is_empty() {
+                    android_bubbles::set_keep_alive(false);
                 }
                 self.active_pc_idx = if self.saved_pcs.is_empty() {
                     None
@@ -2881,6 +2896,8 @@ impl MatchEvent for App {
             terminal.background.redraw(cx);
             drop(terminal);
             self.connected_pc_idx = None;
+            self.pending_connect = None;
+            self.pending_tofu = None;
             self.desired_session_id = None;
             self.pending_restore_tunnels.clear();
             self.sessions.clear();
@@ -2895,7 +2912,9 @@ impl MatchEvent for App {
             self.home_filter_pinned = false;
             self.active_session_idx = 0;
             self.herdr_summary = "disconnected".into();
-            android_bubbles::set_keep_alive(false);
+            if self.parked_hosts.is_empty() {
+                android_bubbles::set_keep_alive(false);
+            }
             self.persist_state(cx);
             self.sync_home_and_scrubber(cx);
             self.set_screen(cx, Screen::Home);
@@ -3478,8 +3497,9 @@ impl App {
         let Some(conn) = self.parked_hosts.remove(&idx) else {
             return false;
         };
+        let restored_status = conn.session.status();
         if !matches!(
-            conn.session.status(),
+            restored_status,
             Status::Ready | Status::Connecting | Status::Reconnecting
         ) {
             return false;
@@ -3496,6 +3516,13 @@ impl App {
             term.sent_geometries = conn.sent_geometries;
             term.background.redraw(cx);
         }
+        self.pending_tofu = None;
+        self.sync_tofu_card(cx);
+        self.last_ssh_result = Some(match restored_status {
+            Status::Ready => "Connected",
+            Status::Reconnecting => "Reconnecting",
+            _ => "Connecting",
+        });
         self.pending_connect = Some(conn.pending_connect);
         self.connected_pc_idx = Some(idx);
         self.active_pc_idx = Some(idx);
@@ -5251,6 +5278,13 @@ impl App {
         };
         let herdr = pending.herdr_session.is_some();
 
+        if !same_target
+            && self.connected_pc_idx.is_some()
+            && self.connected_pc_idx != self.active_pc_idx
+        {
+            self.park_active_host(cx);
+        }
+
         let geometry = self
             .ui
             .widget(cx, ids!(terminal))
@@ -6149,7 +6183,7 @@ impl App {
             );
             self.ui
                 .label(cx, ids!(harness_sub))
-                .set_text(cx, &format!("{host}"));
+                .set_text(cx, host);
             let hr_ids: [&[LiveId]; 6] = [
                 ids!(hr_0),
                 ids!(hr_1),
@@ -6312,7 +6346,7 @@ impl App {
                         .rsplit('/')
                         .next()
                         .unwrap_or(harness.id);
-                    format!("{leaf}")
+                    leaf.to_string()
                 };
                 let host_label = if self.configured_host.is_empty() {
                     "ssh".into()
@@ -6656,8 +6690,14 @@ impl App {
                 self.set_status(cx, Some("Connection hiccup — auto-reconnecting…"));
             }
             Some(Status::Ready) => {
-                // Wipe any transient retry password as soon as the session is up.
-                self.pending_connect = None;
+                // Wipe transient passwords in RAM as soon as the session is up, while
+                // keeping the non-secret endpoint metadata so multi-host parking works.
+                if let Some(pending) = &mut self.pending_connect {
+                    pending.target.password = None;
+                    if let Some(jump) = &mut pending.jump {
+                        jump.password = None;
+                    }
+                }
                 self.pending_tofu = None;
                 self.sync_tofu_card(cx);
                 let first_ready = self.last_ssh_result != Some("Connected");
@@ -6722,6 +6762,9 @@ impl App {
                 self.attached_herdr_panes.clear();
                 self.herdr_initial_attached = false;
                 self.herdr_summary = reason.into();
+                if self.parked_hosts.is_empty() {
+                    android_bubbles::set_keep_alive(false);
+                }
                 self.sync_home_and_scrubber(cx);
                 self.set_screen(cx, Screen::Home);
                 self.set_status(cx, Some(reason));
