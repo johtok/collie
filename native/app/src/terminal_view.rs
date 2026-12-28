@@ -768,6 +768,11 @@ impl TerminalView {
         }
     }
 
+    pub fn reset_ime_buffer(&mut self, cx: &mut Cx) {
+        self.ime = ImeBuffer::default();
+        self.sync_ime(cx);
+    }
+
     pub fn send_input(&mut self, data: Vec<u8>) {
         let shell = self.shell_id().to_owned();
         if !data.is_empty()

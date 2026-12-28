@@ -48,15 +48,21 @@ impl ImeBuffer {
             return Err("The keyboard cannot edit text from a previous terminal line.");
         }
         let mut bytes = vec![0x7f; removed.chars().count()];
+        let mut saw_newline = false;
         for c in snapshot[shared..].chars() {
             match c {
-                '\n' | '\r' => bytes.push(b'\r'),
+                '\n' | '\r' => {
+                    bytes.push(b'\r');
+                    saw_newline = true;
+                }
                 '\t' => bytes.push(b'\t'),
                 c if c.is_control() => {}
                 c => bytes.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
             }
         }
-        let rebase = snapshot.is_empty();
+        // Always rebase back to the sentinel when empty or after pressing Enter so
+        // pressing Up / recalling history / backspacing on a new prompt always works.
+        let rebase = snapshot.is_empty() || saw_newline;
         self.committed.clear();
         self.committed.push_str(snapshot);
         Ok(ImeEdit { bytes, rebase })
@@ -84,7 +90,7 @@ mod tests {
         assert_eq!(ime.update("\u{200b}한", false).unwrap().bytes, b"\x7f");
         let edit = ime.update("\u{200b}한\n", false).unwrap();
         assert_eq!(edit.bytes, b"\r");
-        assert!(!edit.rebase);
+        assert!(edit.rebase);
         assert!(ime.update("\u{200b}다른 줄", false).is_err());
     }
 

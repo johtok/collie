@@ -2099,6 +2099,7 @@ impl MatchEvent for App {
                     {
                         let bytes = term.cursor_key(code).to_vec();
                         term.send_input(bytes);
+                        term.reset_ime_buffer(cx);
                     }
                 }
                 CursorJoystickAction::End => {
@@ -3007,6 +3008,7 @@ impl MatchEvent for App {
                     terminal.modifiers_changed = true;
                 }
                 terminal.send_input(out);
+                terminal.reset_ime_buffer(cx);
                 // Always restore key focus to TerminalView so Android soft keyboard keeps typing!
                 terminal.focus_for_ime(cx, false);
                 if terminal.modifiers_changed {
