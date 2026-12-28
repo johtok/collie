@@ -2936,9 +2936,9 @@ impl App {
                     term.set_font_size(cx, f64::from(font_pt));
                 }
 
-                let auto_connect_pc_id = store.auto_connect_pc_id.clone();
-                let last_session_id = store.last_session_id.clone();
-                let restore_tunnels = store.active_tunnel_targets.clone();
+                let _auto_connect_pc_id = store.auto_connect_pc_id;
+                let _last_session_id = store.last_session_id;
+                let _restore_tunnels = store.active_tunnel_targets;
                 self.confirm_close_session = store.confirm_close_session;
                 self.keep_screen_on = store.keep_screen_on;
                 self.session_font_sizes = store.session_font_sizes;
@@ -2957,23 +2957,7 @@ impl App {
                 self.sync_quick_reply_widgets(cx);
                 self.sync_key_vault_ui(cx);
                 self.apply_theme(cx);
-
-                // Automatically restore the last active SSH connection if Android destroyed
-                // and recreated the Activity (e.g. when opening/closing a Bubble) and the user
-                // has not explicitly disconnected.
-                if let Some(pc_id) = auto_connect_pc_id
-                    && let Some(idx) = self.saved_pcs.iter().position(|p| p.id == pc_id)
-                {
-                    let pc = &self.saved_pcs[idx];
-                    let key_ready = pc.use_key
-                        && pc.jump.as_ref().is_none_or(|j| j.use_key)
-                        && !self.vault_keys.is_empty();
-                    if key_ready {
-                        self.desired_session_id = last_session_id;
-                        self.pending_restore_tunnels = restore_tunnels;
-                        self.connect_or_open_saved_pc(cx, idx);
-                    }
-                }
+                // Do not auto-connect on launch: wait for the user to tap `connect`.
             }
             Ok(None) => {}
             Err(err) => {
