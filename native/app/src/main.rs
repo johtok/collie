@@ -786,6 +786,33 @@ script_mod! {
                                         }
                                     }
                                 }
+                                rename_session_card := CollieCard{
+                                    visible: false
+                                    padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
+                                    spacing: 8
+                                    rename_session_title := CollieLabel{
+                                        width: Fill
+                                        text: "Rename session"
+                                    }
+                                    rename_session_input := CollieInput{
+                                        width: Fill
+                                        empty_text: "new session name…"
+                                    }
+                                    View{
+                                        flow: Right width: Fill height: Fit spacing: 6
+                                        rename_cancel_btn := CollieBtn{
+                                            width: Fill
+                                            text: "\u{f00d} cancel"
+                                        }
+                                        rename_reset_btn := CollieBtn{
+                                            text: "\u{f0e2} reset"
+                                        }
+                                        rename_save_btn := ColliePrimaryBtn{
+                                            width: Fill
+                                            text: "\u{f00c} save"
+                                        }
+                                    }
+                                }
                                 sess_0 := SessionRow{}
                                 sess_1 := SessionRow{}
                                 sess_2 := SessionRow{}
@@ -1363,6 +1390,7 @@ struct HostConnection {
 
 /// Merge a fresh Herdr snapshot into an existing host's session list while preserving
 /// live non-Herdr SSH shells, manual pin overrides, and closed-session tombstones.
+#[allow(clippy::too_many_arguments)]
 fn merge_herdr_snapshot(
     host_label: &str,
     ssh_status: Status,
@@ -1371,6 +1399,7 @@ fn merge_herdr_snapshot(
     current_sessions: &[SessionItem],
     manual_pins: &HashMap<String, bool>,
     closed_session_ids: &HashSet<String>,
+    session_aliases: &BTreeMap<String, String>,
 ) -> (Vec<SessionItem>, Vec<HerdrSpaceItem>, String) {
     let extra_live: Vec<SessionItem> = current_sessions
         .iter()
@@ -1383,6 +1412,11 @@ fn merge_herdr_snapshot(
     for item in &mut items {
         if let Some(&pin_override) = manual_pins.get(&item.id) {
             item.pinned = pin_override;
+        }
+        if let Some(alias) = session_aliases.get(&item.id)
+            && !alias.trim().is_empty()
+        {
+            item.title = alias.clone();
         }
     }
     items.retain(|item| !closed_session_ids.contains(&item.id));
@@ -1534,6 +1568,10 @@ struct App {
     #[rust]
     pending_close_dont_ask: bool,
     #[rust]
+    pending_rename_session_idx: Option<usize>,
+    #[rust]
+    rename_hold_timer: Timer,
+    #[rust]
     swipe_session_idx: Option<usize>,
     #[rust]
     swipe_start: DVec2,
@@ -1583,6 +1621,13 @@ impl AppMain for App {
         }
         if self.zoom_hide_timer.is_event(event).is_some() {
             self.ui.view(cx, ids!(zoom_hud)).set_visible(cx, false);
+        }
+        if self.rename_hold_timer.is_event(event).is_some()
+            && self.screen == Some(Screen::Home)
+            && let Some(idx) = self.swipe_session_idx.take()
+            && idx < self.sessions.len()
+        {
+            self.open_rename_session_card(cx, idx);
         }
         if let Event::BackPressed { handled } = event
             && !handled.get()
@@ -1686,7 +1731,13 @@ impl AppMain for App {
                         TouchState::Start => {
                             self.begin_session_swipe(cx, touch.abs);
                         }
+                        TouchState::Move => {
+                            if (touch.abs - self.swipe_start).length() > 14.0 {
+                                cx.stop_timer(self.rename_hold_timer);
+                            }
+                        }
                         TouchState::Stop => {
+                            cx.stop_timer(self.rename_hold_timer);
                             self.finish_session_swipe(cx, touch.abs);
                         }
                         _ => {}
@@ -1696,7 +1747,13 @@ impl AppMain for App {
             Event::MouseDown(e) if self.screen == Some(Screen::Home) => {
                 self.begin_session_swipe(cx, e.abs);
             }
+            Event::MouseMove(e) if self.screen == Some(Screen::Home) && self.swipe_session_idx.is_some() => {
+                if (e.abs - self.swipe_start).length() > 14.0 {
+                    cx.stop_timer(self.rename_hold_timer);
+                }
+            }
             Event::MouseUp(e) if self.screen == Some(Screen::Home) => {
+                cx.stop_timer(self.rename_hold_timer);
                 self.finish_session_swipe(cx, e.abs);
             }
             _ => {}
@@ -2697,6 +2754,54 @@ impl MatchEvent for App {
                 }
                 return;
             }
+        }
+
+        // Rename session card (triggered by long-press on a session row on Home)
+        if self.ui.button(cx, ids!(rename_cancel_btn)).clicked(actions) {
+            self.pending_rename_session_idx = None;
+            self.ui.view(cx, ids!(rename_session_card)).set_visible(cx, false);
+            cx.hide_text_ime();
+            return;
+        }
+        if self.ui.button(cx, ids!(rename_reset_btn)).clicked(actions) {
+            if let Some(idx) = self.pending_rename_session_idx.take()
+                && let Some(item) = self.sessions.get(idx)
+            {
+                let sid = item.id.clone();
+                self.session_aliases.remove(&sid);
+                self.persist_state(cx);
+                if let Some(term) = self.ui.widget(cx, ids!(terminal)).borrow::<TerminalView>()
+                    && let Some(session) = term.session.as_ref()
+                {
+                    session.recover_now();
+                }
+                self.set_status(cx, Some("Cleared custom session name."));
+            }
+            self.ui.view(cx, ids!(rename_session_card)).set_visible(cx, false);
+            cx.hide_text_ime();
+            self.sync_home_and_scrubber(cx);
+            self.sync_top_bar(cx);
+            return;
+        }
+        if self.ui.button(cx, ids!(rename_save_btn)).clicked(actions) {
+            if let Some(idx) = self.pending_rename_session_idx.take()
+                && let Some(item) = self.sessions.get_mut(idx)
+            {
+                let raw = self.ui.text_input(cx, ids!(rename_session_input)).text();
+                let new_name = raw.trim().to_owned();
+                if !new_name.is_empty() {
+                    let sid = item.id.clone();
+                    item.title = new_name.clone();
+                    self.session_aliases.insert(sid, new_name.clone());
+                    self.persist_state(cx);
+                    self.set_status(cx, Some(&format!("Renamed session to \"{new_name}\".")));
+                }
+            }
+            self.ui.view(cx, ids!(rename_session_card)).set_visible(cx, false);
+            cx.hide_text_ime();
+            self.sync_home_and_scrubber(cx);
+            self.sync_top_bar(cx);
+            return;
         }
 
         // Swipe-to-close confirmation & Settings toggle
@@ -3774,6 +3879,7 @@ impl App {
                     &conn.sessions,
                     &conn.manual_pins,
                     &conn.closed_session_ids,
+                    &self.session_aliases,
                 );
                 conn.sessions = items;
                 conn.herdr_spaces = spaces;
@@ -4329,9 +4435,34 @@ impl App {
         ]
     }
 
-    fn begin_session_swipe(&mut self, cx: &Cx, abs: DVec2) {
+    fn open_rename_session_card(&mut self, cx: &mut Cx, idx: usize) {
+        let Some(item) = self.sessions.get(idx) else {
+            return;
+        };
+        let cur = item.title.clone();
+        let has_alias = self.session_aliases.contains_key(&item.id);
+        self.pending_rename_session_idx = Some(idx);
+        self.ui
+            .label(cx, ids!(rename_session_title))
+            .set_text(cx, &format!("Rename \"{cur}\""));
+        let input = self.ui.text_input(cx, ids!(rename_session_input));
+        input.set_text(cx, &cur);
+        self.ui
+            .button(cx, ids!(rename_reset_btn))
+            .set_visible(cx, has_alias);
+        self.ui
+            .view(cx, ids!(rename_session_card))
+            .set_visible(cx, true);
+        input.set_key_focus(cx);
+    }
+
+    fn begin_session_swipe(&mut self, cx: &mut Cx, abs: DVec2) {
         self.swipe_session_idx = None;
-        if self.pending_close_session_idx.is_some() || self.harness_picker_open {
+        cx.stop_timer(self.rename_hold_timer);
+        if self.pending_close_session_idx.is_some()
+            || self.pending_rename_session_idx.is_some()
+            || self.harness_picker_open
+        {
             return;
         }
         let filtered = self.home_filtered_session_indices();
@@ -4359,6 +4490,7 @@ impl App {
                 }
                 self.swipe_session_idx = Some(idx);
                 self.swipe_start = abs;
+                self.rename_hold_timer = cx.start_timeout(0.50);
                 break;
             }
         }
@@ -7139,6 +7271,7 @@ impl App {
                 &self.sessions,
                 &self.manual_pins,
                 &self.closed_session_ids,
+                &self.session_aliases,
             );
 
             // Fire real Android notifications on Blocked / Done transitions only in background.
