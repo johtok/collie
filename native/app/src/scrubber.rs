@@ -48,6 +48,8 @@ pub struct EdgeScrubber {
     #[rust]
     drag_start_x: f64,
     #[rust]
+    drag_start_y: f64,
+    #[rust]
     drag_start_idx: usize,
     #[rust]
     unpin_armed: bool,
@@ -205,6 +207,7 @@ impl Widget for EdgeScrubber {
             Hit::FingerDown(e) => {
                 self.scrubbing = true;
                 self.drag_start_x = e.abs.x;
+                self.drag_start_y = e.abs.y;
                 self.unpin_armed = false;
                 self.reorder_mode = false;
                 self.hold_start = Some(std::time::Instant::now());
@@ -219,11 +222,18 @@ impl Widget for EdgeScrubber {
                     self.draw_quad.redraw(cx);
                 }
                 if self.unpin_armed {
+                    self.hold_start = None;
                     return;
+                }
+                // Only enter reorder mode if held down AND still (<= 10px movement) for 2.5s.
+                let moved = (e.abs.x - self.drag_start_x).abs() > 10.0
+                    || (e.abs.y - self.drag_start_y).abs() > 10.0;
+                if !self.reorder_mode && moved {
+                    self.hold_start = None;
                 }
                 let held_long = self
                     .hold_start
-                    .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(420));
+                    .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(2500));
                 if held_long && !self.reorder_mode {
                     self.reorder_mode = true;
                     self.draw_quad.redraw(cx);
