@@ -2867,14 +2867,14 @@ fn write_unix_socket_channel_for_key(
 }
 
 fn stable_tunnel_port(remote_host: &str, remote_port: u16) -> u16 {
-    let mut hash: u32 = 2166136261;
+    let mut hash: u32 = 2_166_136_261;
     for b in remote_host.bytes() {
         hash ^= u32::from(b);
-        hash = hash.wrapping_mul(16777619);
+        hash = hash.wrapping_mul(16_777_619);
     }
     hash ^= u32::from(remote_port);
-    hash = hash.wrapping_mul(16777619);
-    35000 + (hash % 20000) as u16
+    hash = hash.wrapping_mul(16_777_619);
+    35_000 + (hash % 20_000) as u16
 }
 
 async fn open_local_forward_on(
