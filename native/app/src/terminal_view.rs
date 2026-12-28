@@ -449,6 +449,9 @@ impl TerminalView {
 
     pub fn set_font_size(&mut self, cx: &mut Cx, size: f64) {
         let size = clamp_font_size(size);
+        if (self.font_size_pt - size).abs() < 0.01 {
+            return;
+        }
         self.font_size_pt = size;
         self.text.text_style.font_size = size as f32;
         self.sent_geometries.clear();

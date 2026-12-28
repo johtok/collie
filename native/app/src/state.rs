@@ -6,8 +6,6 @@ use collie_core::{
     HERDR_PINNED_LABEL, HerdrAgentStatus, HostFreshness, HostStateSnapshot, Status, herdr_shell_id,
 };
 
-pub const COLLIE_LOGO_ASCII: &str = "=\\__)\n \" \"";
-
 /// Nerd Font glyphs (CaskaydiaMono Nerd Font Mono).
 #[allow(dead_code)]
 pub mod nf {

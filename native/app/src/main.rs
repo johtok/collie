@@ -31,7 +31,7 @@ use collie_core::{
 use ime::ImeBuffer;
 use scrubber::{EdgeScrubber, EdgeScrubberAction};
 use state::{
-    COLLIE_LOGO_ASCII, HerdrSpaceItem, ModifierState, QuickReply, Screen, SessionItem,
+    HerdrSpaceItem, ModifierState, QuickReply, Screen, SessionItem,
     SessionStatus, build_session_items, default_quick_replies, nf,
 };
 use terminal_view::{TerminalView, TerminalViewAction};
@@ -150,6 +150,18 @@ script_mod! {
             color: #000000
             color_hover: #000000
             color_down: #000000
+        }
+    }
+
+    let CollieFilterChip = CollieBtn{
+        padding: Inset{top: 5 bottom: 5 left: 10 right: 10}
+        draw_bg +: {
+            color: #080809
+            border_color: #1e2024
+            border_radius: 99.0
+        }
+        draw_text +: {
+            text_style: collie_font{font_size: 10.5}
         }
     }
 
@@ -387,17 +399,25 @@ script_mod! {
                             spacing: 6
                             draw_bg.color: #000000
 
-                            collie_home := CollieBtn{
+                            View{
+                                width: 38.0 height: 30.0
+                                flow: Overlay
                                 align: Align{x: 0.5 y: 0.5}
-                                padding: Inset{top: 3 bottom: 3 left: 6 right: 6}
-                                draw_bg +: {
-                                    color: #000000
-                                    border_color: #363a42
+                                collie_home := CollieBtn{
+                                    width: Fill height: Fill
+                                    padding: Inset{top: 0 bottom: 0 left: 0 right: 0}
+                                    draw_bg +: {
+                                        color: #000000
+                                        border_color: #363a42
+                                        border_radius: 6.0
+                                    }
+                                    text: ""
                                 }
-                                draw_text +: {
-                                    text_style: collie_logo_font{}
+                                Image{
+                                    width: 26.0 height: 20.0
+                                    fit: ImageFit.Smallest
+                                    src: crate_resource("self://resources/collie_solid.png")
                                 }
-                                text: "=\\__)\n \" \""
                             }
                             btn_back := CollieIconBtn{ visible: false text: "\u{f060}" }
                             ctx_dot := StatusDot{ visible: false }
@@ -527,16 +547,16 @@ script_mod! {
                                 // Herdr Spaces filter chips (shown on Spaces tab)
                                 browser_space_bar := ScrollXView{
                                     visible: false
-                                    width: Fill height: 38.0
+                                    width: Fill height: 36.0
                                     flow: Right align: Align{y: 0.5}
                                     spacing: 5
-                                    bs_all := CollieQuickChip{ text: "all spaces" }
-                                    bs_0 := CollieQuickChip{ visible: false text: "" }
-                                    bs_1 := CollieQuickChip{ visible: false text: "" }
-                                    bs_2 := CollieQuickChip{ visible: false text: "" }
-                                    bs_3 := CollieQuickChip{ visible: false text: "" }
-                                    bs_4 := CollieQuickChip{ visible: false text: "" }
-                                    bs_5 := CollieQuickChip{ visible: false text: "" }
+                                    bs_all := CollieFilterChip{ text: "all spaces" }
+                                    bs_0 := CollieFilterChip{ visible: false text: "" }
+                                    bs_1 := CollieFilterChip{ visible: false text: "" }
+                                    bs_2 := CollieFilterChip{ visible: false text: "" }
+                                    bs_3 := CollieFilterChip{ visible: false text: "" }
+                                    bs_4 := CollieFilterChip{ visible: false text: "" }
+                                    bs_5 := CollieFilterChip{ visible: false text: "" }
                                 }
                                 // Active windows / Herdr sessions list (Pinned or Spaces tab)
                                 browser_windows_panel := View{
@@ -565,15 +585,15 @@ script_mod! {
                                     }
                                     tunnel_ports_bar := ScrollXView{
                                         visible: false
-                                        width: Fill height: 38.0
+                                        width: Fill height: 36.0
                                         flow: Right align: Align{y: 0.5}
                                         spacing: 5
-                                        tp_0 := CollieQuickChip{ visible: false text: "" }
-                                        tp_1 := CollieQuickChip{ visible: false text: "" }
-                                        tp_2 := CollieQuickChip{ visible: false text: "" }
-                                        tp_3 := CollieQuickChip{ visible: false text: "" }
-                                        tp_4 := CollieQuickChip{ visible: false text: "" }
-                                        tp_5 := CollieQuickChip{ visible: false text: "" }
+                                        tp_0 := CollieFilterChip{ visible: false text: "" }
+                                        tp_1 := CollieFilterChip{ visible: false text: "" }
+                                        tp_2 := CollieFilterChip{ visible: false text: "" }
+                                        tp_3 := CollieFilterChip{ visible: false text: "" }
+                                        tp_4 := CollieFilterChip{ visible: false text: "" }
+                                        tp_5 := CollieFilterChip{ visible: false text: "" }
                                     }
                                     tun_0 := TunnelRow{}
                                     tun_1 := TunnelRow{}
@@ -651,18 +671,18 @@ script_mod! {
                                 }
                                 home_space_bar := ScrollXView{
                                     visible: false
-                                    width: Fill height: 32.0
+                                    width: Fill height: 38.0
                                     flow: Right align: Align{y: 0.5}
-                                    padding: Inset{top: 3 bottom: 3 left: 8 right: 8}
-                                    spacing: 5
-                                    hs_pinned := CollieQuickChip{ text: "\u{f08d} pinned" }
-                                    hs_all := CollieQuickChip{ text: "all" }
-                                    hs_0 := CollieQuickChip{ visible: false text: "" }
-                                    hs_1 := CollieQuickChip{ visible: false text: "" }
-                                    hs_2 := CollieQuickChip{ visible: false text: "" }
-                                    hs_3 := CollieQuickChip{ visible: false text: "" }
-                                    hs_4 := CollieQuickChip{ visible: false text: "" }
-                                    hs_5 := CollieQuickChip{ visible: false text: "" }
+                                    padding: Inset{top: 4 bottom: 4 left: 8 right: 8}
+                                    spacing: 6
+                                    hs_pinned := CollieFilterChip{ text: "\u{f08d} pinned" }
+                                    hs_all := CollieFilterChip{ text: "all" }
+                                    hs_0 := CollieFilterChip{ visible: false text: "" }
+                                    hs_1 := CollieFilterChip{ visible: false text: "" }
+                                    hs_2 := CollieFilterChip{ visible: false text: "" }
+                                    hs_3 := CollieFilterChip{ visible: false text: "" }
+                                    hs_4 := CollieFilterChip{ visible: false text: "" }
+                                    hs_5 := CollieFilterChip{ visible: false text: "" }
                                 }
                                 close_confirm_card := CollieCard{
                                     visible: false
@@ -4052,7 +4072,7 @@ impl App {
 
         self.ui
             .button(cx, ids!(collie_home))
-            .set_text(cx, COLLIE_LOGO_ASCII);
+            .set_text(cx, "");
         let is_home = screen == Screen::Home;
         let is_term = screen == Screen::Terminal;
         let show_back = !is_home && !is_term && !self.back_stack.is_empty();
@@ -5511,8 +5531,8 @@ impl App {
         };
         let (shell_id, need_herdr_attach) = if let Some(herdr_tid) = item.herdr_terminal_id.clone()
         {
-            let first = self.attached_herdr_panes.insert(herdr_tid.clone());
-            (item.id.clone(), first.then_some(herdr_tid))
+            let needs_attach = !self.attached_herdr_panes.contains(&herdr_tid);
+            (item.id.clone(), needs_attach.then_some(herdr_tid))
         } else if item.is_live_ssh {
             (item.id.clone(), None)
         } else {
@@ -5523,6 +5543,7 @@ impl App {
             .get(&item.id)
             .copied()
             .map(f64::from);
+        let mut attached_tid = None;
         if let Some(mut term) = self
             .ui
             .widget(cx, ids!(terminal))
@@ -5534,10 +5555,14 @@ impl App {
             let geom = term.geometry;
             if let Some(herdr_tid) = need_herdr_attach
                 && let Some(session) = term.session.as_ref()
+                && session.open_herdr_pane(herdr_tid.clone(), geom).is_ok()
             {
-                let _ = session.open_herdr_pane(herdr_tid, geom);
+                attached_tid = Some(herdr_tid);
             }
             term.set_active_shell(cx, &shell_id);
+        }
+        if let Some(tid) = attached_tid {
+            self.attached_herdr_panes.insert(tid);
         }
         if self.desired_session_id.as_deref() != Some(item.id.as_str()) {
             self.desired_session_id = Some(item.id);
