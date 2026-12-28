@@ -132,6 +132,8 @@ pub struct CollieStore {
     #[serde(default)]
     pub session_aliases: BTreeMap<String, String>,
     #[serde(default)]
+    pub manual_pins: BTreeMap<String, bool>,
+    #[serde(default)]
     pub session_parents: BTreeMap<String, String>,
     #[serde(default)]
     pub pinned_order: Vec<String>,
@@ -161,6 +163,7 @@ impl Default for CollieStore {
             keep_screen_on: false,
             session_font_sizes: BTreeMap::new(),
             session_aliases: BTreeMap::new(),
+            manual_pins: BTreeMap::new(),
             session_parents: BTreeMap::new(),
             pinned_order: Vec::new(),
             collapsed_parents: Vec::new(),
@@ -319,6 +322,7 @@ mod tests {
             keep_screen_on: false,
             session_font_sizes: BTreeMap::from([("herdr:pane-1".into(), 9.2)]),
             session_aliases: BTreeMap::from([("herdr:pane-1".into(), "api-main".into())]),
+            manual_pins: BTreeMap::from([("herdr:pane-1".into(), true)]),
             session_parents: BTreeMap::from([("herdr:pane-2".into(), "herdr:pane-1".into())]),
             pinned_order: vec!["herdr:pane-1".into(), "herdr:pane-2".into()],
             collapsed_parents: vec!["herdr:pane-1".into()],

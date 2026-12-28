@@ -1383,7 +1383,7 @@ struct HostConnection {
     attached_herdr_panes: HashSet<String>,
     herdr_seen_first_snapshot: bool,
     herdr_initial_attached: bool,
-    manual_pins: HashMap<String, bool>,
+    manual_pins: BTreeMap<String, bool>,
     closed_session_ids: HashSet<String>,
     active_session_idx: usize,
 }
@@ -1397,7 +1397,7 @@ fn merge_herdr_snapshot(
     herdr_enabled: bool,
     snap: collie_core::HostStateSnapshot,
     current_sessions: &[SessionItem],
-    manual_pins: &HashMap<String, bool>,
+    manual_pins: &BTreeMap<String, bool>,
     closed_session_ids: &HashSet<String>,
     session_aliases: &BTreeMap<String, String>,
 ) -> (Vec<SessionItem>, Vec<HerdrSpaceItem>, String) {
@@ -1466,7 +1466,7 @@ struct App {
     #[rust]
     attached_herdr_panes: HashSet<String>,
     #[rust]
-    manual_pins: HashMap<String, bool>,
+    manual_pins: BTreeMap<String, bool>,
     #[rust]
     closed_session_ids: HashSet<String>,
     #[rust]
@@ -2056,6 +2056,7 @@ impl MatchEvent for App {
                     let htid = self.sessions[real_idx].herdr_terminal_id.clone();
                     self.manual_pins.insert(sid.clone(), true);
                     self.sync_active_herdr_pin(cx, htid, true);
+                    self.persist_state(cx);
                     self.closed_session_ids.remove(&sid);
                     self.harness_picker_open = false;
                     self.activate_selected_shell(cx);
@@ -2749,6 +2750,7 @@ impl MatchEvent for App {
                         let val = self.sessions[idx].pinned;
                         self.manual_pins.insert(sid, val);
                         self.sync_active_herdr_pin(cx, htid, val);
+                        self.persist_state(cx);
                         self.sync_home_and_scrubber(cx);
                     }
                 }
@@ -3186,7 +3188,6 @@ impl MatchEvent for App {
             self.sessions.clear();
             self.herdr_spaces.clear();
             self.attached_herdr_panes.clear();
-            self.manual_pins.clear();
             self.closed_session_ids.clear();
             self.listening_ports.clear();
             self.active_tunnels.clear();
@@ -3358,6 +3359,7 @@ impl App {
                 self.keep_screen_on = store.keep_screen_on;
                 self.session_font_sizes = store.session_font_sizes;
                 self.session_aliases = store.session_aliases;
+                self.manual_pins = store.manual_pins;
                 self.session_parents = store.session_parents;
                 self.pinned_order = store.pinned_order;
                 self.collapsed_parents = store.collapsed_parents;
@@ -3464,6 +3466,7 @@ impl App {
             keep_screen_on: self.keep_screen_on,
             session_font_sizes: self.session_font_sizes.clone(),
             session_aliases: self.session_aliases.clone(),
+            manual_pins: self.manual_pins.clone(),
             session_parents: self.session_parents.clone(),
             pinned_order: self.pinned_order.clone(),
             collapsed_parents: self.collapsed_parents.clone(),
@@ -4512,6 +4515,7 @@ impl App {
             let val = self.sessions[idx].pinned;
             self.manual_pins.insert(sid, val);
             self.sync_active_herdr_pin(cx, htid, val);
+            self.persist_state(cx);
             self.set_status(
                 cx,
                 Some(if val { "Pinned." } else { "Unpinned." }),
@@ -5130,7 +5134,6 @@ impl App {
             self.sessions.clear();
             self.herdr_spaces.clear();
             self.attached_herdr_panes.clear();
-            self.manual_pins.clear();
             self.closed_session_ids.clear();
             self.listening_ports.clear();
             self.active_tunnels.clear();
@@ -5871,7 +5874,6 @@ impl App {
                 self.sessions = items;
                 self.herdr_spaces = spaces;
                 self.attached_herdr_panes.clear();
-                self.manual_pins.clear();
             self.closed_session_ids.clear();
                 self.prev_session_statuses.clear();
                 self.herdr_seen_first_snapshot = false;
