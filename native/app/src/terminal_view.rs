@@ -178,7 +178,10 @@ impl Widget for TerminalView {
                     );
                 }
                 if !cell.flags.contains(Flags::HIDDEN)
-                    && (cell.ch != ' ' || !cell.combining.is_empty())
+                    && (!(cell.ch.is_whitespace()
+                        || cell.ch == '\0'
+                        || matches!(cell.ch, '\u{200b}' | '\u{feff}' | '\u{2060}'))
+                        || !cell.combining.is_empty())
                 {
                     self.text.color = fg;
                     let mut encoded = [0; 4];
@@ -535,6 +538,9 @@ impl TerminalView {
         } else {
             shell_id
         };
+        if self.active_shell_id == target && self.terminals.contains_key(&self.active_shell_id) {
+            return;
+        }
         self.active_shell_id = target.to_owned();
         let cols = self.geometry.cols.max(40) as usize;
         let rows = self.geometry.rows.max(20) as usize;
@@ -617,7 +623,11 @@ impl TerminalView {
 
     pub fn send_geometry(&mut self) {
         let shell = self.shell_id().to_owned();
-        if self.sent_geometries.get(&shell) != Some(&self.geometry)
+        let unchanged = self
+            .sent_geometries
+            .get(&shell)
+            .is_some_and(|prev| prev.cols == self.geometry.cols && prev.rows == self.geometry.rows);
+        if !unchanged
             && self
                 .session
                 .as_ref()

@@ -3149,9 +3149,9 @@ impl App {
         let top = self.safe_insets.top;
         let right = self.safe_insets.right;
         let bottom = if self.keyboard_visible {
-            0.0
+            8.0
         } else {
-            self.safe_insets.bottom
+            self.safe_insets.bottom.max(8.0)
         };
         let left = self.safe_insets.left;
         let mut root = self.ui.widget(cx, ids!(root_bg));

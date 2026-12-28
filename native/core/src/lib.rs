@@ -482,7 +482,7 @@ impl HostRuntimeEventSink for Events {
             HostRuntimeEvent::SshShellData {
                 terminal_id, bytes, ..
             } => {
-                // Whip calls the shell data consumer on its blocking delivery
+                // Shell data arrives on the transport crate's blocking delivery
                 // worker. The SSH input/resize writer uses a separate task.
                 for chunk in bytes.chunks(MAX_CHUNK) {
                     if matches!(self.state.get(), Status::Closed(_))
