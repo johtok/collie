@@ -925,6 +925,46 @@ script_mod! {
                                         text: "\u{2193} bottom"
                                     }
                                 }
+                                copy_sheet := SolidView{
+                                    visible: false
+                                    width: Fill height: Fill
+                                    flow: Down
+                                    padding: Inset{top: 10 bottom: 10 left: 10 right: 10}
+                                    spacing: 8
+                                    draw_bg.color: #080809
+                                    View{
+                                        flow: Right width: Fill height: Fit align: Align{y: 0.5}
+                                        spacing: 8
+                                        CollieLabel{
+                                            width: Fill
+                                            text: "Select & copy (long-press text)"
+                                        }
+                                        copy_done_btn := CollieBtn{
+                                            height: 36.0
+                                            padding: Inset{top: 0 bottom: 0 left: 12 right: 12}
+                                            text: "\u{f00d}"
+                                        }
+                                    }
+                                    copy_text_view := CollieInput{
+                                        width: Fill height: Fill
+                                        is_read_only: true
+                                        is_multiline: true
+                                        empty_text: "No terminal output yet."
+                                        draw_text.text_style: collie_font{font_size: 10.0}
+                                    }
+                                    View{
+                                        flow: Right width: Fill height: Fit spacing: 6
+                                        copy_url_btn := CollieBtn{
+                                            visible: false
+                                            width: Fill
+                                            text: "\u{f0c1} copy link"
+                                        }
+                                        copy_all_btn := ColliePrimaryBtn{
+                                            width: Fill
+                                            text: "\u{f0c5} copy all"
+                                        }
+                                    }
+                                }
                             }
 
                             CollieHairline{}
@@ -942,6 +982,7 @@ script_mod! {
                                 qr_4 := CollieQuickChip{ text: "\u{e725} diff" }
                                 qr_5 := CollieQuickChip{ text: "\u{f04c} wait" }
                                 qr_6 := CollieQuickChip{ text: "\u{f1f8} clean" }
+                                ek_copy_btn := CollieQuickChip{ text: "\u{f0c5}" }
                                 ek_img_btn := CollieQuickChip{ text: "\u{f03e}" }
                                 qr_add := CollieQuickChip{ text: "\u{f067}" }
                             }
@@ -1863,6 +1904,56 @@ impl MatchEvent for App {
             self.ui
                 .view(cx, ids!(ek_extra_wrap))
                 .set_visible(cx, self.ek_expanded);
+            return;
+        }
+        if self.ui.button(cx, ids!(ek_copy_btn)).clicked(actions) {
+            let (text, latest_link) = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow::<TerminalView>()
+                .map(|t| (t.visible_text(), t.latest_link()))
+                .unwrap_or_default();
+            if text.is_empty() {
+                self.set_status(cx, Some("No terminal output to copy yet."));
+            } else {
+                self.ui
+                    .text_input(cx, ids!(copy_text_view))
+                    .set_text(cx, &text);
+                self.ui
+                    .button(cx, ids!(copy_url_btn))
+                    .set_visible(cx, latest_link.is_some());
+                self.ui.view(cx, ids!(copy_sheet)).set_visible(cx, true);
+                cx.hide_text_ime();
+            }
+            return;
+        }
+        if self.ui.button(cx, ids!(copy_done_btn)).clicked(actions) {
+            self.ui.view(cx, ids!(copy_sheet)).set_visible(cx, false);
+            return;
+        }
+        if self.ui.button(cx, ids!(copy_all_btn)).clicked(actions) {
+            let text = self
+                .ui
+                .text_input(cx, ids!(copy_text_view))
+                .text();
+            if !text.is_empty() {
+                cx.copy_to_clipboard(&text);
+                self.set_status(cx, Some("Copied terminal screen to clipboard."));
+            }
+            self.ui.view(cx, ids!(copy_sheet)).set_visible(cx, false);
+            return;
+        }
+        if self.ui.button(cx, ids!(copy_url_btn)).clicked(actions) {
+            let latest_link = self
+                .ui
+                .widget(cx, ids!(terminal))
+                .borrow::<TerminalView>()
+                .and_then(|t| t.latest_link());
+            if let Some(url) = latest_link {
+                cx.copy_to_clipboard(&url);
+                self.set_status(cx, Some(&format!("Copied link: {url}")));
+            }
+            self.ui.view(cx, ids!(copy_sheet)).set_visible(cx, false);
             return;
         }
         if self.ui.button(cx, ids!(ek_img_btn)).clicked(actions) {
@@ -4364,6 +4455,7 @@ impl App {
             ids!(ek_rbrack),
             ids!(ek_lbrace),
             ids!(ek_rbrace),
+            ids!(ek_copy_btn),
             ids!(ek_img_btn),
             ids!(qr_0),
             ids!(qr_1),

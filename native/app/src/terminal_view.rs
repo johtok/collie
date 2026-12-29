@@ -602,9 +602,17 @@ impl TerminalView {
         }
         let col = (rel_x / cell_w).floor() as usize;
         let row = (rel_y / cell_h).floor() as usize;
+        let grid = self.visible_char_grid()?;
+        if row >= grid.len() || col >= grid[0].len() {
+            return None;
+        }
+        find_link_at_cell(&grid, row, col)
+    }
+
+    fn visible_char_grid(&self) -> Option<Vec<Vec<char>>> {
         let cols = self.geometry.cols as usize;
         let rows = self.geometry.rows as usize;
-        if cols == 0 || rows == 0 || row >= rows || col >= cols {
+        if cols == 0 || rows == 0 {
             return None;
         }
         let active_id = self.shell_id();
@@ -621,7 +629,36 @@ impl TerminalView {
                 grid[cell.row][cell.col] = cell.ch;
             }
         }
-        find_link_at_cell(&grid, row, col)
+        Some(grid)
+    }
+
+    /// Return the visible terminal contents as trimmed lines suitable for native
+    /// Android text selection & copying.
+    pub fn visible_text(&self) -> String {
+        let Some(grid) = self.visible_char_grid() else {
+            return String::new();
+        };
+        let mut lines: Vec<String> = grid
+            .into_iter()
+            .map(|row| {
+                let s: String = row.into_iter().collect();
+                s.trim_end().to_owned()
+            })
+            .collect();
+        while lines.last().is_some_and(|l| l.is_empty()) {
+            lines.pop();
+        }
+        let first_non_empty = lines.iter().position(|l| !l.is_empty()).unwrap_or(0);
+        lines[first_non_empty..].join("\n")
+    }
+
+    /// Return the most recent URL visible on the active terminal screen.
+    pub fn latest_link(&self) -> Option<String> {
+        let grid = self.visible_char_grid()?;
+        extract_terminal_links(&grid)
+            .into_iter()
+            .last()
+            .map(|l| l.url)
     }
 
     fn scroll_active(&mut self, cx: &mut Cx, lines: i32, abs: Vec2d) {
