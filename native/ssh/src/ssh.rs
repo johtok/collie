@@ -244,6 +244,8 @@ pub struct ShellHandle {
 
 pub type SharedSession = Arc<AsyncMutex<Handle<TofuHandler>>>;
 
+const MAX_EXEC_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+
 /// Run a single short exec command over SSH and return stdout bytes.
 pub async fn exec_command(
     session: &SharedSession,
@@ -266,15 +268,22 @@ pub async fn exec_command(
     let res = tokio::time::timeout(timeout, async {
         while let Some(msg) = stream.wait().await {
             if let ChannelMsg::Data { data } = msg {
+                if out.len().saturating_add(data.len()) > MAX_EXEC_OUTPUT_BYTES {
+                    return Err(HostRuntimeError::SshTransportFailure(
+                        "SSH exec output exceeded 4 MiB limit.".into(),
+                    ));
+                }
                 out.extend_from_slice(&data);
             }
         }
+        Ok(())
     })
     .await;
-    if res.is_err() {
-        return Err(HostRuntimeError::SshTransportFailure("SSH exec timed out.".into()));
+    match res {
+        Ok(Ok(())) => Ok(out),
+        Ok(Err(err)) => Err(err),
+        Err(_) => Err(HostRuntimeError::SshTransportFailure("SSH exec timed out.".into())),
     }
-    Ok(out)
 }
 
 /// Measure round-trip latency using a lightweight channel open + exec `true`.

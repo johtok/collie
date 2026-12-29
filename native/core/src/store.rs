@@ -182,6 +182,14 @@ impl CollieStore {
 
     pub fn load_from_dir(dir: &Path) -> Result<Option<Self>, String> {
         let path = Self::file_path(dir);
+        let meta = match fs::metadata(&path) {
+            Ok(m) => m,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => return Err(format!("Could not stat Collie store: {err}")),
+        };
+        if meta.len() > MAX_STORE_BYTES as u64 {
+            return Err("Collie store file exceeds 2 MiB limit.".into());
+        }
         let bytes = match fs::read(&path) {
             Ok(b) => b,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),

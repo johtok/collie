@@ -59,7 +59,7 @@ pub struct TrustedHostKey {
     pub public_key: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum HostSshCredential {
     Password {
         password: String,
@@ -69,6 +69,26 @@ pub enum HostSshCredential {
         passphrase: Option<String>,
     },
     None,
+}
+
+impl std::fmt::Debug for HostSshCredential {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Password { .. } => f
+                .debug_struct("Password")
+                .field("password", &"<redacted>")
+                .finish(),
+            Self::Key { passphrase, .. } => f
+                .debug_struct("Key")
+                .field("private_key", &"<redacted>")
+                .field(
+                    "passphrase",
+                    &passphrase.as_ref().map(|_| "<redacted>"),
+                )
+                .finish(),
+            Self::None => f.write_str("None"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
