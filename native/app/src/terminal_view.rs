@@ -163,10 +163,14 @@ impl Widget for TerminalView {
         let active_id = self.shell_id().to_owned();
         if let Some(term) = self.terminals.get(&active_id) {
             let mut grid = vec![vec![' '; cols]; rows];
+            let mut wrapped = vec![false; rows];
             let cells = term
                 .visible_cells()
                 .filter(|cell| cell.row < rows && cell.col < cols);
             for cell in cells {
+                if cell.col + 1 == cols && cell.flags.contains(Flags::WRAPLINE) {
+                    wrapped[cell.row] = true;
+                }
                 if cell
                     .flags
                     .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
@@ -215,7 +219,7 @@ impl Widget for TerminalView {
             }
             // Subtle underline under tappable http(s):// links in visible terminal output
             let ul_h = (cell_h * 0.08).clamp(0.8, 1.5);
-            let links = extract_terminal_links(&grid);
+            let links = extract_terminal_links(&grid, &wrapped);
             if !links.is_empty() {
                 self.background.color = vec4(pal.accent.x, pal.accent.y, pal.accent.z, 0.72);
                 for link in links {
@@ -611,14 +615,14 @@ impl TerminalView {
         }
         let col = (rel_x / cell_w).floor() as usize;
         let row = (rel_y / cell_h).floor() as usize;
-        let grid = self.visible_char_grid()?;
+        let (grid, wrapped) = self.visible_char_grid_and_wraps()?;
         if row >= grid.len() || col >= grid[0].len() {
             return None;
         }
-        find_link_at_cell(&grid, row, col)
+        find_link_at_cell_with_wraps(&grid, &wrapped, row, col)
     }
 
-    fn visible_char_grid(&self) -> Option<Vec<Vec<char>>> {
+    fn visible_char_grid_and_wraps(&self) -> Option<(Vec<Vec<char>>, Vec<bool>)> {
         let cols = self.geometry.cols as usize;
         let rows = self.geometry.rows as usize;
         if cols == 0 || rows == 0 {
@@ -627,6 +631,7 @@ impl TerminalView {
         let active_id = self.shell_id();
         let term = self.terminals.get(active_id)?;
         let mut grid = vec![vec![' '; cols]; rows];
+        let mut wrapped = vec![false; rows];
         for cell in term
             .visible_cells()
             .filter(|c| c.row < rows && c.col < cols)
@@ -637,14 +642,17 @@ impl TerminalView {
             {
                 grid[cell.row][cell.col] = cell.ch;
             }
+            if cell.col + 1 == cols && cell.flags.contains(Flags::WRAPLINE) {
+                wrapped[cell.row] = true;
+            }
         }
-        Some(grid)
+        Some((grid, wrapped))
     }
 
     /// Return the visible terminal contents as trimmed lines suitable for native
     /// Android text selection & copying.
     pub fn visible_text(&self) -> String {
-        let Some(grid) = self.visible_char_grid() else {
+        let Some((grid, _)) = self.visible_char_grid_and_wraps() else {
             return String::new();
         };
         let mut lines: Vec<String> = grid
@@ -663,8 +671,8 @@ impl TerminalView {
 
     /// Return the most recent URL visible on the active terminal screen.
     pub fn latest_link(&self) -> Option<String> {
-        let grid = self.visible_char_grid()?;
-        extract_terminal_links(&grid)
+        let (grid, wrapped) = self.visible_char_grid_and_wraps()?;
+        extract_terminal_links(&grid, &wrapped)
             .into_iter()
             .last()
             .map(|l| l.url)
@@ -1078,7 +1086,7 @@ fn trim_trailing_url_punct(chars: &mut Vec<(usize, usize, char)>) {
     }
 }
 
-fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
+fn extract_terminal_links(grid: &[Vec<char>], wrapped_rows: &[bool]) -> Vec<TerminalLink> {
     let rows = grid.len();
     let cols = grid.first().map_or(0, Vec::len);
     if rows == 0 || cols == 0 {
@@ -1101,6 +1109,7 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
             let mut cc = c;
             while cr < rows {
                 let ch = grid[cr][cc];
+                let row_wrapped = wrapped_rows.get(cr).copied().unwrap_or(false);
                 if !is_url_char(ch) {
                     // Handle TUIs that soft-wrap a URL before the right edge
                     // (leaving trailing margin spaces before `cols`).
@@ -1128,7 +1137,8 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
                                 | ':'
                                 | '~'
                         );
-                    let near_right_edge = trailing <= 3
+                    let near_right_edge = row_wrapped
+                        || trailing <= 3
                         || (trailing <= 8 && looks_like_continuation)
                         || (trailing <= 24 && ends_with_joiner && looks_like_continuation);
                     if rest_blank
@@ -1146,9 +1156,9 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
                 if cc + 1 < cols {
                     cc += 1;
                 } else {
-                    // Continue onto the next row only if the URL hit the right edge (wrapped)
-                    // and the next row starts immediately with URL characters.
-                    if cr + 1 < rows && is_url_char(grid[cr + 1][0]) {
+                    // Continue onto the next row if alacritty marked this row WRAPLINE
+                    // or if the URL reached the right edge and row+1 starts with URL chars.
+                    if cr + 1 < rows && (row_wrapped || is_url_char(grid[cr + 1][0])) {
                         cr += 1;
                         cc = 0;
                     } else {
@@ -1186,12 +1196,23 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
     links
 }
 
-pub fn find_link_at_cell(grid: &[Vec<char>], row: usize, col: usize) -> Option<String> {
+fn find_link_at_cell_with_wraps(
+    grid: &[Vec<char>],
+    wrapped_rows: &[bool],
+    row: usize,
+    col: usize,
+) -> Option<String> {
     let cols = grid.first().map_or(0, Vec::len);
-    extract_terminal_links(grid)
+    extract_terminal_links(grid, wrapped_rows)
         .into_iter()
         .find(|link| link.contains_with_tolerance(row, col, cols))
         .map(|link| link.url)
+}
+
+#[cfg(test)]
+pub fn find_link_at_cell(grid: &[Vec<char>], row: usize, col: usize) -> Option<String> {
+    let wrapped = vec![false; grid.len()];
+    find_link_at_cell_with_wraps(grid, &wrapped, row, col)
 }
 
 #[cfg(test)]
