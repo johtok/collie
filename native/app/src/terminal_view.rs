@@ -1018,6 +1018,19 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
             while cr < rows {
                 let ch = grid[cr][cc];
                 if !is_url_char(ch) {
+                    // Handle TUIs that soft-wrap a URL 1–3 columns before the right edge
+                    // (leaving trailing spaces before `cols`).
+                    let rest_blank = grid[cr][cc..].iter().all(|&x| x == ' ');
+                    let near_right_edge = cols.saturating_sub(cc) <= 3;
+                    if rest_blank
+                        && near_right_edge
+                        && cr + 1 < rows
+                        && is_url_char(grid[cr + 1][0])
+                    {
+                        cr += 1;
+                        cc = 0;
+                        continue;
+                    }
                     break;
                 }
                 collected.push((cr, cc, ch));
@@ -1143,6 +1156,20 @@ mod tests {
         assert_eq!(
             find_link_at_cell(&wrapped, 1, 5).as_deref(),
             Some("https://example.com/very/long/path/page.html")
+        );
+
+        // Soft-wrapped URL ending 1–2 columns before the right edge (trailing margin spaces)
+        let soft_wrapped = make_grid(
+            &["https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.4", "0"],
+            62,
+        );
+        assert_eq!(
+            find_link_at_cell(&soft_wrapped, 0, 10).as_deref(),
+            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.40")
+        );
+        assert_eq!(
+            find_link_at_cell(&soft_wrapped, 1, 0).as_deref(),
+            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.40")
         );
     }
 }
