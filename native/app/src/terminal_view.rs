@@ -1018,14 +1018,33 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
             while cr < rows {
                 let ch = grid[cr][cc];
                 if !is_url_char(ch) {
-                    // Handle TUIs that soft-wrap a URL 1–3 columns before the right edge
-                    // (leaving trailing spaces before `cols`).
+                    // Handle TUIs that soft-wrap a URL before the right edge
+                    // (leaving trailing margin spaces before `cols`).
                     let rest_blank = grid[cr][cc..].iter().all(|&x| x == ' ');
-                    let near_right_edge = cols.saturating_sub(cc) <= 3;
+                    let trailing = cols.saturating_sub(cc);
+                    let next_ch = if cr + 1 < rows { grid[cr + 1][0] } else { ' ' };
+                    let looks_like_continuation = next_ch.is_ascii_lowercase()
+                        || next_ch.is_ascii_digit()
+                        || matches!(
+                            next_ch,
+                            '/' | '-'
+                                | '_'
+                                | '.'
+                                | '?'
+                                | '&'
+                                | '='
+                                | '#'
+                                | '%'
+                                | '+'
+                                | ':'
+                                | '~'
+                        );
+                    let near_right_edge =
+                        trailing <= 3 || (trailing <= 8 && looks_like_continuation);
                     if rest_blank
                         && near_right_edge
                         && cr + 1 < rows
-                        && is_url_char(grid[cr + 1][0])
+                        && is_url_char(next_ch)
                     {
                         cr += 1;
                         cc = 0;
@@ -1158,18 +1177,18 @@ mod tests {
             Some("https://example.com/very/long/path/page.html")
         );
 
-        // Soft-wrapped URL ending 1–2 columns before the right edge (trailing margin spaces)
+        // Soft-wrapped URL ending 1–8 columns before the right edge (e.g. TUI right margin)
         let soft_wrapped = make_grid(
-            &["https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.4", "0"],
-            62,
+            &["https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.4", "1"],
+            66,
         );
         assert_eq!(
             find_link_at_cell(&soft_wrapped, 0, 10).as_deref(),
-            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.40")
+            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.41")
         );
         assert_eq!(
             find_link_at_cell(&soft_wrapped, 1, 0).as_deref(),
-            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.40")
+            Some("https://github.com/johtok/collie/releases/tag/v0.1.0-alpha.41")
         );
     }
 }
