@@ -130,7 +130,14 @@ pub fn open_url_in_browser(url: &str) -> Result<(), String> {
 #[allow(dead_code)]
 pub fn is_safe_browser_url(url: &str) -> bool {
     let trimmed = url.trim();
-    (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
+    let rest = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"));
+    let Some(after_scheme) = rest else {
+        return false;
+    };
+    !after_scheme.is_empty()
+        && !after_scheme.starts_with('/')
         && !trimmed
             .chars()
             .any(|c| c.is_control() || c.is_whitespace())
