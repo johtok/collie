@@ -131,7 +131,9 @@ pub fn open_url_in_browser(url: &str) -> Result<(), String> {
 pub fn is_safe_browser_url(url: &str) -> bool {
     let trimmed = url.trim();
     (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
-        && !trimmed.chars().any(char::is_control)
+        && !trimmed
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
         && trimmed.len() <= 4096
 }
 
@@ -700,12 +702,6 @@ mod android_impl {
                 )?;
 
                 let icon_cls = find_class(env, "android/graphics/drawable/Icon")?;
-                let icon_create_plain = get_smid(
-                    env,
-                    icon_cls,
-                    "createWithBitmap",
-                    "(Landroid/graphics/Bitmap;)Landroid/graphics/drawable/Icon;",
-                )?;
                 let small_icon = small_status_icon(env, activity, icon_cls, bitmap)?;
 
                 // Tap notification → bring Collie Activity to front
@@ -1100,12 +1096,6 @@ mod android_impl {
             )?;
 
             let icon_cls = find_class(env, "android/graphics/drawable/Icon")?;
-            let icon_create_plain = get_smid(
-                env,
-                icon_cls,
-                "createWithBitmap",
-                "(Landroid/graphics/Bitmap;)Landroid/graphics/drawable/Icon;",
-            )?;
             let small_icon = small_status_icon(env, activity, icon_cls, bitmap)?;
             let icon_create_adaptive = get_smid(
                 env,

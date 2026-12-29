@@ -503,7 +503,9 @@ impl HostRuntime {
             .clone()
             .ok_or_else(|| HostRuntimeError::RuntimeDisconnected("SSH not connected.".into()))?;
         let quoted = herdr::shell_quote(remote_path);
-        let cmd = format!("cat > {quoted}");
+        // Restrict uploaded images to owner-only (0600) and refuse to overwrite/clobber
+        // an existing file or follow a pre-existing symlink in /tmp.
+        let cmd = format!("umask 077 && set -C && cat > {quoted}");
         let mut channel = {
             let guard = session.lock().await;
             guard

@@ -6718,6 +6718,10 @@ impl App {
         }
         #[cfg(not(target_os = "android"))]
         {
+            if !android_bubbles::is_safe_browser_url(url) {
+                self.set_status(cx, Some("Could not open browser: only http:// and https:// URLs are allowed."));
+                return;
+            }
             cx.open_url(url, OpenUrlInPlace::No);
             self.set_status(cx, Some(&format!("Opening in browser: {url}")));
         }

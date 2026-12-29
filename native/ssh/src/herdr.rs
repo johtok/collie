@@ -314,6 +314,14 @@ pub async fn fetch_legacy_snapshot(
     if home.is_empty() {
         return Err("Could not resolve remote $HOME for herdr socket".into());
     }
+    if name.is_empty()
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains("..")
+        || name.chars().any(char::is_control)
+    {
+        return Err("Invalid herdr session name".into());
+    }
     let sock_path = format!("{home}/.config/herdr/sessions/{name}/herdr.sock");
     let channel = {
         let guard = session.lock().await;

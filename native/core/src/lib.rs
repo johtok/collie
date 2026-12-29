@@ -1454,7 +1454,10 @@ pub fn build_upload_path(ext: &str) -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    format!("/tmp/collie-upload-{ms}.{safe_ext}")
+    let mut rnd = [0u8; 8];
+    let _ = getrandom::fill(&mut rnd);
+    let nonce = u64::from_le_bytes(rnd);
+    format!("/tmp/collie-upload-{ms}-{nonce:016x}.{safe_ext}")
 }
 
 fn parse_public_key(line: &str) -> Option<(&str, &str)> {
