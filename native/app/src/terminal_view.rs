@@ -1023,6 +1023,11 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
                     let rest_blank = grid[cr][cc..].iter().all(|&x| x == ' ');
                     let trailing = cols.saturating_sub(cc);
                     let next_ch = if cr + 1 < rows { grid[cr + 1][0] } else { ' ' };
+                    let last_url_ch = collected.last().map(|&(_, _, c)| c);
+                    let ends_with_joiner = matches!(
+                        last_url_ch,
+                        Some('-' | '/' | '_' | '?' | '&' | '=' | '#' | '%' | '+' | ':' | '~')
+                    );
                     let looks_like_continuation = next_ch.is_ascii_lowercase()
                         || next_ch.is_ascii_digit()
                         || matches!(
@@ -1039,8 +1044,9 @@ fn extract_terminal_links(grid: &[Vec<char>]) -> Vec<TerminalLink> {
                                 | ':'
                                 | '~'
                         );
-                    let near_right_edge =
-                        trailing <= 3 || (trailing <= 8 && looks_like_continuation);
+                    let near_right_edge = trailing <= 3
+                        || (trailing <= 8 && looks_like_continuation)
+                        || (trailing <= 24 && ends_with_joiner && looks_like_continuation);
                     if rest_blank
                         && near_right_edge
                         && cr + 1 < rows

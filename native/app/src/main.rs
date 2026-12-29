@@ -1344,7 +1344,7 @@ script_mod! {
                                     text: "\u{f204}  Keep screen on in terminal"
                                 }
                                 settings_left_handed_toggle := CollieToggle{
-                                    text: "\u{f204}  Left-handed mode (scrubber on left)"
+                                    text: "\u{f204}  Left-handed mode (left scrubber)"
                                 }
                                 settings_tutorial_btn := CollieBtn{
                                     width: Fill
@@ -4784,7 +4784,7 @@ impl App {
         };
         self.ui
             .button(cx, ids!(settings_left_handed_toggle))
-            .set_text(cx, &format!("{lh_icon}  Left-handed mode (scrubber on left)"));
+            .set_text(cx, &format!("{lh_icon}  Left-handed mode (left scrubber)"));
     }
 
     fn sync_form_toggles(&self, cx: &mut Cx) {
