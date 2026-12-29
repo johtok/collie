@@ -559,9 +559,13 @@ impl HostRuntimeEventSink for Events {
                     if let Some(err) = status.error {
                         *self.state.last_error.lock().unwrap() = Some(err);
                     }
-                    self.state
-                        .reconnect_attempt
-                        .store(status.reconnect_attempt.max(1), Ordering::Release);
+                    let current = self.state.reconnect_attempt.load(Ordering::Acquire);
+                    let next = if status.reconnect_attempt > 0 {
+                        status.reconnect_attempt
+                    } else {
+                        current.max(1)
+                    };
+                    self.state.reconnect_attempt.store(next, Ordering::Release);
                     if matches!(self.state.get(), Status::Ready | Status::Reconnecting) {
                         self.state.update(Status::Reconnecting);
                     }
@@ -878,20 +882,44 @@ impl Session {
                             }
                             (probe_state.wake)();
                         });
-                        // Persistent keep-alive watchdog: keep the connection alive until
-                        // explicitly disconnected (cancelled) or app exit.
+                        // Persistent keep-alive watchdog with exponential backoff
+                        // (5s → 10s → 20s → 40s → 60s max) so unreachable networks
+                        // do not hammer SSH or drain battery.
                         let mut tick =
                             tokio::time::interval(std::time::Duration::from_secs(5));
                         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                        let mut backoff_secs: u64 = 5;
+                        let mut next_retry_at: Option<tokio::time::Instant> = None;
                         loop {
                             tokio::select! {
                                 _ = &mut cancelled => break,
                                 _ = tick.tick() => {
                                     if status.get() == Status::Reconnecting {
-                                        let _ = worker
-                                            .recover(false, "persistent keep-alive".to_owned())
-                                            .await;
+                                        let now = tokio::time::Instant::now();
+                                        let due = next_retry_at.is_none_or(|at| now >= at);
+                                        if due {
+                                            match worker
+                                                .recover(false, "persistent keep-alive".to_owned())
+                                                .await
+                                            {
+                                                Ok(()) => {
+                                                    backoff_secs = 5;
+                                                    next_retry_at = None;
+                                                }
+                                                Err(_) => {
+                                                    next_retry_at = Some(
+                                                        tokio::time::Instant::now()
+                                                            + std::time::Duration::from_secs(
+                                                                backoff_secs,
+                                                            ),
+                                                    );
+                                                    backoff_secs = (backoff_secs * 2).min(60);
+                                                }
+                                            }
+                                        }
                                     } else if status.get() == Status::Ready {
+                                        backoff_secs = 5;
+                                        next_retry_at = None;
                                         if herdr_enabled {
                                             worker.refresh_herdr_now().await;
                                         } else {

@@ -5,6 +5,7 @@ pub mod ssh;
 pub mod types;
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -55,6 +56,7 @@ pub struct HostRuntime {
     shells: ShellMap,
     forwards: ForwardMap,
     state: Mutex<HostStateSnapshot>,
+    reconnect_attempt: AtomicU32,
 }
 
 pub fn create_native_host_runtime(
@@ -72,6 +74,7 @@ pub fn create_native_host_runtime(
         shells: Arc::new(Mutex::new(HashMap::new())),
         forwards: Arc::new(Mutex::new(HashMap::new())),
         state: Mutex::new(HostStateSnapshot::default()),
+        reconnect_attempt: AtomicU32::new(0),
     }))
 }
 
@@ -102,11 +105,17 @@ impl HostRuntime {
     }
 
     fn set_conn_state(&self, state: HostConnectionState, error: Option<String>) {
+        let attempt = if state == HostConnectionState::Connected {
+            self.reconnect_attempt.store(0, Ordering::Release);
+            0
+        } else {
+            self.reconnect_attempt.load(Ordering::Acquire)
+        };
         self.emit(HostRuntimeEvent::ConnectionStateChanged {
             runtime_id: self.runtime_id(),
             status: HostRuntimeStatus {
                 state,
-                reconnect_attempt: 0,
+                reconnect_attempt: attempt,
                 error,
             },
         });
@@ -572,17 +581,21 @@ impl HostRuntime {
 
     pub async fn recover(&self, force: bool, reason: String) -> Result<(), HostRuntimeError> {
         if force || self.session.lock().await.is_none() {
+            let attempt = self.reconnect_attempt.fetch_add(1, Ordering::AcqRel) + 1;
+            let delay_ms = (5_000u64.saturating_mul(1u64 << attempt.saturating_sub(1).min(4)))
+                .min(60_000);
             self.emit(HostRuntimeEvent::ReconnectScheduled {
                 runtime_id: self.runtime_id(),
-                attempt: 1,
-                delay_ms: 0,
+                attempt,
+                delay_ms,
                 reason,
             });
             match self.connect().await {
                 Ok(()) => {
+                    self.reconnect_attempt.store(0, Ordering::Release);
                     self.emit(HostRuntimeEvent::Reconnected {
                         runtime_id: self.runtime_id(),
-                        generation: 1,
+                        generation: u64::from(attempt),
                         restored_terminals: 0,
                     });
                 }

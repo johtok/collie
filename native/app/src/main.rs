@@ -5004,16 +5004,22 @@ impl App {
         match msg {
             Some(text) if !text.is_empty() => {
                 if let Ok(mut log) = self.event_log.lock() {
-                    let secs = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|d| d.as_secs())
-                        .unwrap_or(0);
-                    let hh = (secs / 3600) % 24;
-                    let mm = (secs / 60) % 60;
-                    let ss = secs % 60;
-                    log.push_back(format!("[{hh:02}:{mm:02}:{ss:02}Z] {text}"));
-                    while log.len() > 200 {
-                        log.pop_front();
+                    let is_dup = log
+                        .back()
+                        .and_then(|last| last.split_once("] ").map(|(_, body)| body))
+                        .is_some_and(|body| body == text);
+                    if !is_dup {
+                        let secs = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map(|d| d.as_secs())
+                            .unwrap_or(0);
+                        let hh = (secs / 3600) % 24;
+                        let mm = (secs / 60) % 60;
+                        let ss = secs % 60;
+                        log.push_back(format!("[{hh:02}:{mm:02}:{ss:02}Z] {text}"));
+                        while log.len() > 200 {
+                            log.pop_front();
+                        }
                     }
                 }
                 self.ui.label(cx, ids!(status_label)).set_text(cx, text);
