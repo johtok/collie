@@ -36,8 +36,9 @@ cargo makepad android "${sdk[@]}" --abi=aarch64 \
 # then zipalign and re-sign (v1+v2+v3) with the same debug keystore.
 target_dir="${CARGO_TARGET_DIR:-target}"
 apk_path=$(find "$target_dir" -name "collie.apk" -printf "%T@ %p\n" 2>/dev/null | sort -rn | head -n1 | cut -d' ' -f2- || true)
-zipalign="$sdk_dir/build-tools/33.0.1/zipalign"
-apksigner_jar="$sdk_dir/build-tools/33.0.1/lib/apksigner.jar"
+sdk_root="${sdk_dir#path=}"
+zipalign="$sdk_root/build-tools/33.0.1/zipalign"
+apksigner_jar="$sdk_root/build-tools/33.0.1/lib/apksigner.jar"
 keystore=$(find "${CARGO_HOME:-$HOME/.cargo}/git/checkouts" -path "*/cargo_makepad/debug.keystore" 2>/dev/null | head -n1 || true)
 
 if [[ -n "$apk_path" && -f "$apk_path" && -x "$zipalign" && -f "$apksigner_jar" && -f "$keystore" ]] && command -v python3 >/dev/null 2>&1 && command -v java >/dev/null 2>&1; then
