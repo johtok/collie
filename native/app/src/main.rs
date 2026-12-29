@@ -1471,7 +1471,16 @@ fn merge_herdr_snapshot(
             item.title = alias.clone();
         }
     }
+    let had_fallback = items
+        .iter()
+        .find(|item| item.id == DEFAULT_SHELL_ID)
+        .cloned();
     items.retain(|item| !closed_session_ids.contains(&item.id));
+    if items.is_empty()
+        && let Some(fallback) = had_fallback
+    {
+        items.push(fallback);
+    }
     (items, spaces, summary)
 }
 
@@ -4684,7 +4693,9 @@ impl App {
         self.undo_close = Some((idx, item.clone()));
         let key = scoped_pin_key(self.active_host_label(), &item.id);
         self.manual_pins.insert(key, false);
-        self.closed_session_ids.insert(item.id.clone());
+        if item.id != DEFAULT_SHELL_ID || !self.sessions.is_empty() {
+            self.closed_session_ids.insert(item.id.clone());
+        }
         self.pinned_order.retain(|id| id != &item.id);
         // Promote any child sub-sessions to top-level when closing a parent.
         self.session_parents.retain(|_, parent| parent != &item.id);

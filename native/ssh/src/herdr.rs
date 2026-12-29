@@ -138,7 +138,12 @@ pub fn parse_run_address(json_str: &str) -> Option<String> {
         .or_else(|| val.get("terminal").and_then(|t| t.get("address")))
         .and_then(|v| v.as_str())
         .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .filter(|s| {
+            !s.is_empty()
+                && s.len() <= 128
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.:".contains(&b))
+        })
         .map(str::to_owned)
 }
 
@@ -341,7 +346,7 @@ pub async fn fetch_legacy_snapshot(
         .map_err(|e| e.to_string())?;
     let _ = stream.flush().await;
     let mut line = String::new();
-    let mut reader = BufReader::new(stream);
+    let mut reader = BufReader::new(tokio::io::AsyncReadExt::take(stream, 1024 * 1024));
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), reader.read_line(&mut line))
         .await
         .map_err(|_| "Timed out reading herdr session.snapshot".to_owned())?;

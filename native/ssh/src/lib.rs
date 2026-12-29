@@ -702,7 +702,21 @@ fn parse_remote_host_port(raw: &str) -> Result<(String, u16), HostRuntimeError> 
     let port: u16 = port_str
         .parse()
         .map_err(|_| HostRuntimeError::InvalidArgument(format!("Bad port in {raw}")))?;
-    let host = if host.is_empty() { "127.0.0.1" } else { host };
+    if port == 0 {
+        return Err(HostRuntimeError::InvalidArgument("Port must be 1..=65535.".into()));
+    }
+    let unbracketed = host
+        .strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host);
+    if unbracketed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(HostRuntimeError::InvalidArgument("Invalid host characters.".into()));
+    }
+    let host = if unbracketed.is_empty() {
+        "127.0.0.1"
+    } else {
+        unbracketed
+    };
     Ok((host.to_owned(), port))
 }
 
