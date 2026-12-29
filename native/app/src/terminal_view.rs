@@ -81,6 +81,8 @@ pub struct TerminalView {
     #[rust]
     pub sent_geometries: HashMap<String, Geometry>,
     #[rust]
+    pending_resize: Option<(String, Geometry, std::time::Instant)>,
+    #[rust]
     font_size_pt: f64,
     #[rust]
     last_cell_w: f64,
@@ -136,15 +138,22 @@ impl Widget for TerminalView {
         self.last_cell_w = cell_w;
         let cols = (((rect.size.x - 2.0 * PAD) / cell_w).floor() as usize).min(400);
         let rows = (((rect.size.y - 2.0 * PAD) / cell_h).floor() as usize).min(300);
-        if cols >= 2 && rows >= 1 {
-            self.active_terminal_mut().resize(cols, rows);
+        // Ignore degenerate transient layout frames (e.g. hidden view or mid-animation)
+        // so full-screen TUIs like agy don't flash or rescale to tiny dimensions.
+        if cols >= 10 && rows >= 4 {
             let dpi = cx.current_dpi_factor();
-            self.geometry = Geometry {
+            let next_geom = Geometry {
                 cols: cols as u32,
                 rows: rows as u32,
                 cell_width: (cell_w * dpi).round() as u32,
                 cell_height: (cell_h * dpi).round() as u32,
             };
+            let local_changed =
+                self.geometry.cols != next_geom.cols || self.geometry.rows != next_geom.rows;
+            self.geometry = next_geom;
+            if local_changed {
+                self.active_terminal_mut().resize(cols, rows);
+            }
             self.send_geometry();
         }
 
@@ -712,6 +721,7 @@ impl TerminalView {
         self.active_shell_id = target.to_owned();
         let cols = self.geometry.cols.max(40) as usize;
         let rows = self.geometry.rows.max(20) as usize;
+        let target_geom = self.geometry;
         self.terminals
             .entry(self.active_shell_id.clone())
             .or_insert_with(|| {
@@ -719,7 +729,10 @@ impl TerminalView {
                 t.resize(cols, rows);
                 t
             });
-        self.send_geometry();
+        // Do not emit SIGWINCH if this shell was already sized to the current geometry.
+        if target_geom.cols >= 10 && target_geom.rows >= 4 {
+            self.send_geometry();
+        }
         self.background.redraw(cx);
     }
 
@@ -790,18 +803,52 @@ impl TerminalView {
     }
 
     pub fn send_geometry(&mut self) {
+        if self.geometry.cols < 10 || self.geometry.rows < 4 {
+            return;
+        }
         let shell = self.shell_id().to_owned();
-        let unchanged = self
-            .sent_geometries
-            .get(&shell)
-            .is_some_and(|prev| prev.cols == self.geometry.cols && prev.rows == self.geometry.rows);
-        if !unchanged
+        let prev = self.sent_geometries.get(&shell).copied();
+        let unchanged = prev
+            .is_some_and(|p| p.cols == self.geometry.cols && p.rows == self.geometry.rows);
+        if unchanged {
+            if self
+                .pending_resize
+                .as_ref()
+                .is_some_and(|(s, _, _)| s == &shell)
+            {
+                self.pending_resize = None;
+            }
+            return;
+        }
+        // First geometry for a newly opened shell is sent immediately; subsequent
+        // resizes are debounced 160ms so keyboard animations, status strips, and
+        // screen switches do not spam SIGWINCH and flash full-screen TUIs like agy.
+        let send_now = if prev.is_none() {
+            true
+        } else {
+            let now = std::time::Instant::now();
+            match &self.pending_resize {
+                Some((s, g, since))
+                    if s == &shell
+                        && g.cols == self.geometry.cols
+                        && g.rows == self.geometry.rows =>
+                {
+                    now.duration_since(*since) >= std::time::Duration::from_millis(160)
+                }
+                _ => {
+                    self.pending_resize = Some((shell.clone(), self.geometry, now));
+                    false
+                }
+            }
+        };
+        if send_now
             && self
                 .session
                 .as_ref()
                 .is_some_and(|s| s.resize_for(&shell, self.geometry))
         {
             self.sent_geometries.insert(shell, self.geometry);
+            self.pending_resize = None;
         }
     }
 
