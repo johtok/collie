@@ -890,6 +890,7 @@ impl Session {
                         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                         let mut backoff_secs: u64 = 5;
                         let mut next_retry_at: Option<tokio::time::Instant> = None;
+                        let mut ready_ticks: u64 = 0;
                         loop {
                             tokio::select! {
                                 _ = &mut cancelled => break,
@@ -920,10 +921,16 @@ impl Session {
                                     } else if status.get() == Status::Ready {
                                         backoff_secs = 5;
                                         next_retry_at = None;
-                                        if herdr_enabled {
-                                            worker.refresh_herdr_now().await;
-                                        } else {
-                                            let _ = worker.probe_or_mark_dropped().await;
+                                        ready_ticks = ready_ticks.wrapping_add(1);
+                                        // Reduce SSH channel churn (avoid OpenSSH MaxSessions 10 limit):
+                                        // live herdr-core events already push changes immediately, so
+                                        // poll every 20s (4 × 5s) as a safety net.
+                                        if ready_ticks.is_multiple_of(4) {
+                                            if herdr_enabled {
+                                                worker.refresh_herdr_now().await;
+                                            } else {
+                                                let _ = worker.probe_or_mark_dropped().await;
+                                            }
                                         }
                                         if status.tunnels_need_restore.swap(false, Ordering::AcqRel)
                                         {

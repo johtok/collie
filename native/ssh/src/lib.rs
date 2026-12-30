@@ -240,11 +240,17 @@ impl HostRuntime {
         match exec_command(&shared, "true", Duration::from_secs(5)).await {
             Ok(_) => true,
             Err(err) => {
+                let msg = err.to_string();
+                // OpenSSH returns ConnectFailed when MaxSessions (default 10) is temporarily
+                // saturated; the underlying SSH transport is still healthy — don't tear it down.
+                if msg.contains("ConnectFailed") {
+                    return true;
+                }
                 *self.session.lock().await = None;
                 *self.jump_session.lock().await = None;
                 self.set_conn_state(
                     HostConnectionState::Reconnecting,
-                    Some(format!("Connection dropped: {err}")),
+                    Some(format!("Connection dropped: {msg}")),
                 );
                 false
             }
@@ -292,9 +298,15 @@ impl HostRuntime {
                 }
             }
             Err(err) => {
+                let msg = err.to_string();
+                // OpenSSH returns ConnectFailed when MaxSessions (default 10) is temporarily
+                // saturated; the SSH transport itself is alive — preserve the snapshot and
+                // skip this poll instead of tearing down every open shell.
+                if msg.contains("ConnectFailed") {
+                    return Ok(());
+                }
                 // Transport failure means the SSH connection itself dropped — trigger reconnect
                 // instead of silently pretending Herdr disappeared.
-                let msg = err.to_string();
                 *self.session.lock().await = None;
                 *self.jump_session.lock().await = None;
                 self.set_conn_state(

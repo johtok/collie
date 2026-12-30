@@ -6512,7 +6512,7 @@ impl App {
             });
         match sent {
             Some(Ok(())) => {
-                self.set_status(cx, Some("Uploading image…"));
+                self.set_status(cx, Some("Uploading file…"));
             }
             Some(Err(err)) => {
                 self.pending_image_upload = None;
