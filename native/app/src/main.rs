@@ -925,6 +925,32 @@ script_mod! {
                                         text: "\u{2193} bottom"
                                     }
                                 }
+                                // Floating zero-shift toast pill (auto-dismisses after ~2.2s)
+                                toast_bar := View{
+                                    visible: false
+                                    width: Fill height: Fill
+                                    flow: Right align: Align{x: 0.0 y: 1.0}
+                                    padding: Inset{top: 0 bottom: 8 left: 10 right: 110}
+                                    toast_pill := RoundedView{
+                                        width: Fit height: Fit
+                                        flow: Right align: Align{y: 0.5}
+                                        padding: Inset{top: 6 bottom: 6 left: 12 right: 12}
+                                        spacing: 8
+                                        draw_bg +: {
+                                            color: #14161a
+                                            border_size: 1.0
+                                            border_color: #363a42
+                                            border_radius: 16.0
+                                        }
+                                        toast_label := CollieMuted{ text: "" }
+                                        toast_undo_btn := CollieBtn{
+                                            visible: false
+                                            height: 28.0
+                                            padding: Inset{top: 0 bottom: 0 left: 10 right: 10}
+                                            text: "undo"
+                                        }
+                                    }
+                                }
                                 copy_sheet := SolidView{
                                     visible: false
                                     width: Fill height: Fill
@@ -1604,6 +1630,10 @@ struct App {
     #[rust]
     zoom_hide_timer: Timer,
     #[rust]
+    toast_hide_timer: std::cell::Cell<Timer>,
+    #[rust]
+    has_unread_error: std::cell::Cell<bool>,
+    #[rust]
     herdr_enabled: bool,
     #[rust]
     herdr_summary: String,
@@ -1725,6 +1755,10 @@ impl AppMain for App {
         }
         if self.zoom_hide_timer.is_event(event).is_some() {
             self.ui.view(cx, ids!(zoom_hud)).set_visible(cx, false);
+        }
+        if self.toast_hide_timer.get().is_event(event).is_some() {
+            self.ui.view(cx, ids!(toast_bar)).set_visible(cx, false);
+            self.ui.button(cx, ids!(toast_undo_btn)).set_visible(cx, false);
         }
         if self.rename_hold_timer.is_event(event).is_some()
             && self.screen == Some(Screen::Home)
@@ -1881,7 +1915,9 @@ impl MatchEvent for App {
                 return;
             }
         }
-        if self.ui.button(cx, ids!(status_undo_btn)).clicked(actions) {
+        if self.ui.button(cx, ids!(status_undo_btn)).clicked(actions)
+            || self.ui.button(cx, ids!(toast_undo_btn)).clicked(actions)
+        {
             if let Some((orig_idx, mut item)) = self.undo_close.take() {
                 self.closed_session_ids.remove(&item.id);
                 if item.pinned {
@@ -1893,6 +1929,7 @@ impl MatchEvent for App {
                 let insert_at = orig_idx.min(self.sessions.len());
                 self.sessions.insert(insert_at, item);
                 self.ui.button(cx, ids!(status_undo_btn)).set_visible(cx, false);
+                self.ui.button(cx, ids!(toast_undo_btn)).set_visible(cx, false);
                 self.set_status(cx, Some("Session restored."));
                 self.sync_home_and_scrubber(cx);
                 self.sync_top_bar(cx);
@@ -2447,6 +2484,13 @@ impl MatchEvent for App {
         }
 
         if self.ui.button(cx, ids!(btn_themes)).clicked(actions) {
+            self.has_unread_error.set(false);
+            let pal = self.current_palette();
+            let mut w = self.ui.widget(cx, ids!(btn_themes));
+            script_apply_eval!(cx, w, {
+                draw_bg +: { color: #(pal.surface), border_color: #(pal.border) }
+                draw_text +: { color: #(pal.text), color_hover: #(pal.text), color_down: #(pal.text) }
+            });
             self.navigate_to(cx, Screen::Themes);
             return;
         }
@@ -4806,6 +4850,7 @@ impl App {
             self.active_session_idx = self.sessions.len().saturating_sub(1);
         }
         self.ui.button(cx, ids!(status_undo_btn)).set_visible(cx, true);
+        self.ui.button(cx, ids!(toast_undo_btn)).set_visible(cx, true);
         self.set_status(cx, Some(&format!("Closed \"{}\".", item.title)));
         self.sync_home_and_scrubber(cx);
         self.sync_top_bar(cx);
@@ -5104,6 +5149,8 @@ impl App {
 
     fn set_status(&self, cx: &mut Cx, msg: Option<&str>) {
         let strip = self.ui.view(cx, ids!(status_strip));
+        strip.set_visible(cx, false);
+        let toast_bar = self.ui.view(cx, ids!(toast_bar));
         match msg {
             Some(text) if !text.is_empty() => {
                 if let Ok(mut log) = self.event_log.lock() {
@@ -5125,12 +5172,37 @@ impl App {
                         }
                     }
                 }
+                let lower = text.to_ascii_lowercase();
+                let is_err = lower.contains("failed")
+                    || lower.contains("error")
+                    || lower.contains("dropped")
+                    || lower.contains("unreachable")
+                    || lower.contains("timed out")
+                    || lower.contains("could not")
+                    || lower.contains("refused")
+                    || lower.contains("denied")
+                    || lower.contains("invalid");
+                if is_err {
+                    self.has_unread_error.set(true);
+                    let pal = self.current_palette();
+                    let mut w = self.ui.widget(cx, ids!(btn_themes));
+                    script_apply_eval!(cx, w, {
+                        draw_bg +: { border_color: #(pal.blocked) }
+                        draw_text +: { color: #(pal.blocked), color_hover: #(pal.blocked), color_down: #(pal.blocked) }
+                    });
+                }
                 self.ui.label(cx, ids!(status_label)).set_text(cx, text);
-                // Keep the top-bar popup hidden so button presses never shift the layout;
-                // all messages are still recorded in `event_log` (Settings -> Copy debug log).
-                strip.set_visible(cx, false);
+                self.ui.label(cx, ids!(toast_label)).set_text(cx, text);
+                toast_bar.set_visible(cx, true);
+                let prev = self.toast_hide_timer.get();
+                cx.stop_timer(prev);
+                let timeout = if self.undo_close.is_some() { 4.0 } else { 2.2 };
+                self.toast_hide_timer.set(cx.start_timeout(timeout));
             }
-            _ => strip.set_visible(cx, false),
+            _ => {
+                toast_bar.set_visible(cx, false);
+                self.ui.button(cx, ids!(toast_undo_btn)).set_visible(cx, false);
+            }
         }
     }
 
