@@ -57,6 +57,7 @@ pub struct HostRuntime {
     forwards: ForwardMap,
     state: Mutex<HostStateSnapshot>,
     reconnect_attempt: AtomicU32,
+    consecutive_exec_timeouts: AtomicU32,
 }
 
 pub fn create_native_host_runtime(
@@ -75,6 +76,7 @@ pub fn create_native_host_runtime(
         forwards: Arc::new(Mutex::new(HashMap::new())),
         state: Mutex::new(HostStateSnapshot::default()),
         reconnect_attempt: AtomicU32::new(0),
+        consecutive_exec_timeouts: AtomicU32::new(0),
     }))
 }
 
@@ -107,6 +109,7 @@ impl HostRuntime {
     fn set_conn_state(&self, state: HostConnectionState, error: Option<String>) {
         let attempt = if state == HostConnectionState::Connected {
             self.reconnect_attempt.store(0, Ordering::Release);
+            self.consecutive_exec_timeouts.store(0, Ordering::Release);
             0
         } else {
             self.reconnect_attempt.load(Ordering::Acquire)
@@ -237,8 +240,11 @@ impl HostRuntime {
             );
             return false;
         };
-        match exec_command(&shared, "true", Duration::from_secs(5)).await {
-            Ok(_) => true,
+        match exec_command(&shared, "true", Duration::from_secs(10)).await {
+            Ok(_) => {
+                self.consecutive_exec_timeouts.store(0, Ordering::Release);
+                true
+            }
             Err(err) => {
                 let msg = err.to_string();
                 // OpenSSH returns ConnectFailed when MaxSessions (default 10) is temporarily
@@ -246,6 +252,13 @@ impl HostRuntime {
                 if msg.contains("ConnectFailed") {
                     return true;
                 }
+                // Tolerate a single brief WireGuard/cellular timeout before dropping the session.
+                if msg.contains("timed out")
+                    && self.consecutive_exec_timeouts.fetch_add(1, Ordering::AcqRel) == 0
+                {
+                    return true;
+                }
+                self.consecutive_exec_timeouts.store(0, Ordering::Release);
                 *self.session.lock().await = None;
                 *self.jump_session.lock().await = None;
                 self.set_conn_state(
@@ -258,7 +271,7 @@ impl HostRuntime {
     }
 
     pub async fn refresh_herdr_state(&self, session: &SharedSession) -> Result<(), HostRuntimeError> {
-        let out = exec_command(session, herdr::HERDR_LS_CMD, Duration::from_secs(6)).await;
+        let out = exec_command(session, herdr::HERDR_LS_CMD, Duration::from_secs(10)).await;
         let (rev, had_fresh) = {
             let st = self.state.lock().unwrap();
             (
@@ -269,6 +282,7 @@ impl HostRuntime {
         };
         let next = match out {
             Ok(bytes) => {
+                self.consecutive_exec_timeouts.store(0, Ordering::Release);
                 let text = String::from_utf8_lossy(&bytes);
                 match herdr::parse_core_ls_json(&text, &self.config.session_name) {
                     Ok(snapshot) if !snapshot.panes.is_empty() => HostStateSnapshot {
@@ -305,6 +319,14 @@ impl HostRuntime {
                 if msg.contains("ConnectFailed") {
                     return Ok(());
                 }
+                // Tolerate a single brief WireGuard/cellular timeout before tearing down
+                // every open shell; keep the last valid snapshot until the next poll.
+                if msg.contains("timed out")
+                    && self.consecutive_exec_timeouts.fetch_add(1, Ordering::AcqRel) == 0
+                {
+                    return Ok(());
+                }
+                self.consecutive_exec_timeouts.store(0, Ordering::Release);
                 // Transport failure means the SSH connection itself dropped — trigger reconnect
                 // instead of silently pretending Herdr disappeared.
                 *self.session.lock().await = None;
