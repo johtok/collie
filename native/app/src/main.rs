@@ -2001,27 +2001,15 @@ impl MatchEvent for App {
                 .and_then(|term| term.session.as_ref().map(|s| s.status() == Status::Ready))
                 .unwrap_or(false);
             if !ready {
-                self.set_status(cx, Some("Connect to a PC before uploading an image."));
+                self.set_status(cx, Some("Connect to a PC before uploading a file."));
                 return;
             }
             use makepad_widgets::makepad_platform::file_dialogs::FileDialog;
             let dialog = FileDialog::new()
                 .set_id(live_id!(collie_img_upload))
-                .set_title("Upload image to chat".into())
-                .add_filter(
-                    "Images".into(),
-                    vec![
-                        "png".into(),
-                        "jpg".into(),
-                        "jpeg".into(),
-                        "webp".into(),
-                        "gif".into(),
-                        "bmp".into(),
-                        "heic".into(),
-                    ],
-                );
+                .set_title("Upload file to chat".into());
             cx.open_select_file_dialog(dialog);
-            self.set_status(cx, Some("Select an image to upload…"));
+            self.set_status(cx, Some("Select a file to upload…"));
             return;
         }
         if self.ui.button(cx, ids!(scroll_bottom_btn)).clicked(actions) {

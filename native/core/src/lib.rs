@@ -1438,13 +1438,43 @@ pub fn sanitize_upload_ext(ext: &str) -> &'static str {
         .trim_start_matches('.')
         .to_ascii_lowercase();
     match cleaned.as_str() {
+        // Images
         "png" => "png",
         "jpg" | "jpeg" => "jpg",
         "webp" => "webp",
         "gif" => "gif",
         "bmp" => "bmp",
-        "heic" => "heic",
-        _ => "png",
+        "heic" | "heif" => "heic",
+        "svg" => "svg",
+        // Documents & text
+        "pdf" => "pdf",
+        "txt" | "text" => "txt",
+        "md" | "markdown" => "md",
+        "csv" => "csv",
+        "json" => "json",
+        "toml" => "toml",
+        "yaml" | "yml" => "yaml",
+        "xml" => "xml",
+        "log" => "log",
+        // Code & web
+        "html" | "htm" => "html",
+        "css" => "css",
+        "js" | "mjs" => "js",
+        "ts" | "mts" => "ts",
+        "py" => "py",
+        "rs" => "rs",
+        "c" => "c",
+        "h" => "h",
+        "cpp" | "cc" | "cxx" => "cpp",
+        "sh" | "bash" => "sh",
+        // Archives & media
+        "zip" => "zip",
+        "tar" => "tar",
+        "gz" | "tgz" => "gz",
+        "mp3" => "mp3",
+        "wav" => "wav",
+        "mp4" => "mp4",
+        _ => "bin",
     }
 }
 

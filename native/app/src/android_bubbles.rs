@@ -1904,12 +1904,31 @@ mod android_impl {
                             .to_ascii_lowercase();
                         (fns.ReleaseStringUTFChars.unwrap())(env, mime_obj, chars);
                         ext = match mime.as_str() {
+                            "image/png" => "png",
                             "image/jpeg" | "image/jpg" => "jpg",
                             "image/webp" => "webp",
                             "image/gif" => "gif",
                             "image/bmp" => "bmp",
                             "image/heic" | "image/heif" => "heic",
-                            _ => "png",
+                            "image/svg+xml" => "svg",
+                            "application/pdf" => "pdf",
+                            "text/plain" => "txt",
+                            "text/markdown" => "md",
+                            "text/csv" => "csv",
+                            "application/json" => "json",
+                            "application/xml" | "text/xml" => "xml",
+                            "text/html" => "html",
+                            "text/css" => "css",
+                            "application/javascript" | "text/javascript" => "js",
+                            "text/x-python" => "py",
+                            "text/x-rust" => "rs",
+                            "application/zip" => "zip",
+                            "application/x-tar" => "tar",
+                            "application/gzip" => "gz",
+                            "audio/mpeg" => "mp3",
+                            "audio/wav" | "audio/x-wav" => "wav",
+                            "video/mp4" => "mp4",
+                            _ => "bin",
                         }
                         .to_owned();
                     }
