@@ -886,7 +886,9 @@ impl TerminalView {
         if !ready {
             return;
         }
-        let mut budget: usize = 64 * 1024;
+        // Process up to 512 KiB per UI tick so large TUI repaints (like agy's
+        // full-screen clear+redraw frames) land atomically without flashing black.
+        let mut budget: usize = 512 * 1024;
         let mut redraw = false;
         let mut pending_replies: Vec<(String, Vec<u8>)> = Vec::new();
         let cols = self.geometry.cols.max(40) as usize;
@@ -903,7 +905,7 @@ impl TerminalView {
             };
             let tid = chunk.terminal_id;
             budget = budget.saturating_sub(chunk.bytes.len().max(1));
-            let term = if chunk.full {
+            let term = if chunk.full && !chunk.bytes.is_empty() {
                 let mut t = Terminal::default();
                 t.resize(cols, rows);
                 self.terminals.insert(tid.clone(), t);
@@ -935,7 +937,9 @@ impl TerminalView {
                 let _ = session.input_for(&tid, replies);
             }
         }
-        if redraw {
+        // Avoid painting a half-finished frame (e.g. right after `\x1b[2J` clear)
+        // when more bytes from the same burst are already queued.
+        if redraw && !self.more_output {
             self.background.redraw(cx);
         }
     }
