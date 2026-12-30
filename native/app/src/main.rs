@@ -5126,7 +5126,9 @@ impl App {
                     }
                 }
                 self.ui.label(cx, ids!(status_label)).set_text(cx, text);
-                strip.set_visible(cx, true);
+                // Keep the top-bar popup hidden so button presses never shift the layout;
+                // all messages are still recorded in `event_log` (Settings -> Copy debug log).
+                strip.set_visible(cx, false);
             }
             _ => strip.set_visible(cx, false),
         }
